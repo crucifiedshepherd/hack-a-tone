@@ -173,9 +173,17 @@ function farmMap(s,ticket){
    c.lineWidth=2;c.strokeStyle='#fff8c4ba';c.setLineDash([6,5])
    tile(min,min,f.landSize,'#b3dc7112')
    c.stroke();c.restore()
-   for(const [key,x,y,size] of [['tractor',12,20,82],['hay',12,22,50],['cow',22,27,64],['bush',24,28,55],['sunflowers',25,20,54]]){
+   for(const [group,key,x,y,size] of [
+    ['decor','tractor',12,20,82],['decor','hay',12,22,50],
+    ['decor','bush',24,28,55],['decor','sunflowers',25,20,54],
+    ['landscape','fir-1',11,17,75],['landscape','fir-3',27,11,70],
+    ['landscape','stone-1',11,24,45],['landscape','shrub-2',27,26,48],
+    ['landscape','bed-1',17,28,48],['extras','apple-tree',28,18,70],
+    ['extras','well',18,11,58],['extras','scarecrow',12,25,55],
+    ['extras','wheelbarrow',26,28,50],['extras','beehive',27,23,48],
+   ]){
     const outside=f.buildings.every(b=>x<b.x-1||x>b.x+b.width+1||y<b.y-1||y>b.y+b.height+1)
-    if(outside)picture(graphics.path('decor',key),...iso(x,y),size)
+    if(outside)picture(graphics.path(group,key),...iso(x,y),size)
    }
   }
   if(proposal){
