@@ -1,5 +1,7 @@
 # Сервер на Mac · @rshb_play_bot
 
+[Структура Mini App](../docs/INTERFACE.md) — пять отдельных экранов с нижней навигацией. Ферма, рынок, турниры, рейтинг и профиль.
+
 Из server/ на Node 24+ выполнить npm ci, npm test, npm start. Сервер слушает 127.0.0.1:38764, БД players.sqlite. Для временного HTTPS в другом терминале можно запустить `ssh -T -o IdentityAgent=none -o IdentityFile=none -o ServerAliveInterval=30 -R 80:127.0.0.1:38764 nokey@localhost.run`. Адрес указать в BotFather для Main Mini App. При смене адреса обновить настройку. Оба процесса и Mac должны оставаться активными. Туннель завершает TLS у провайдера, использовать только для демо.
 
 Для фронтенда POST /api/state, /api/universities и /api/profile с JSON как в локальном режиме. Передавать заголовок X-Telegram-Init-Data со значением Telegram.WebApp.initData. Сервер проверяет подпись Telegram, ID бота и возраст до часа. На 401 переоткрыть Mini App. Запросы к серверу идут с того же домена. Пока на / временный экран входа и выбора вуза. При интеграции заменить его сборкой клиента. Бот не отвечает на /start в этом режиме.

@@ -1,5 +1,7 @@
 # «Вектор 2026» · Игра для Telegram-сообществ РСХБ
 
+[Структура Mini App](docs/INTERFACE.md) — пять отдельных экранов с нижней навигацией. Ферма, рынок, турниры, рейтинг и профиль.
+
 [Сервер на Mac](server/README.md) — актуальная интеграция state, profile, universities. Сейчас используем POST /api/* и SQLite в server/mac/server.js. Serverless в листе ожидания.
 
 [Этап 0](docs/stage0/README.md) — проект API, схемы SQLite и первые задачи. Рабочая механика — [Idle Tycoon](docs/TYCOON.md). Баланс уточняем.
