@@ -89,7 +89,7 @@ nav{bottom:0}
 section:has(.rewards-link) .land{height:clamp(225px,calc(100dvh - 423px - env(safe-area-inset-bottom)),650px)}
 article small+small{margin-top:6px}
 </style>
-<body class="farm-art"><main><header><small>РСХБ PLAY</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><nav></nav>
+<body class="farm-art"><main><header><button id="returnFarm">‹ На ферму</button><small>РСХБ PLAY</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><button id="sections" aria-expanded="false" aria-controls="sectionsList">☰ Меню</button><nav id="sectionsList"></nav>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const app=window.Telegram?.WebApp, info=document.querySelector('#info'), panel=document.querySelector('section')
@@ -422,11 +422,23 @@ async function tournament(path='quiz',input={}){
  }
  if(qActive)line('Кейс-турниры',()=>cases())
  line('На ферму',()=>show())
+ panel.lastChild.classList.add('desktop-return')
 }
 const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
 const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
 const tabs=['Ферма','Рынок','Турниры','Рейтинг','Профиль']
+const sections=document.querySelector('#sections')
+function toggleSections(open){
+ sections.setAttribute('aria-expanded',String(open))
+ sections.textContent=open?'× Закрыть':'☰ Меню'
+}
+sections.onclick=()=>toggleSections(sections.getAttribute('aria-expanded')!=='true')
+document.querySelector('#returnFarm').onclick=()=>show()
+document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('nav,#sections'))toggleSections(false)
+})
 function nav(active){
+ toggleSections(false)
  document.body.dataset.tab=active
  const bar=document.querySelector('nav')
  bar.replaceChildren()

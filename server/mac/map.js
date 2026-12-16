@@ -103,7 +103,7 @@ function farmMap(s,ticket){
   const product=output[b.kind]
   if(!product)return
   const [x,y]=center(b)
-  const scale=1/camera.z
+  const scale=1/Math.max(1,camera.z)
   const pause=pauses.has(b.id)
   c.save()
   c.translate(x,y-b.width*19-10*scale)
@@ -158,22 +158,25 @@ function farmMap(s,ticket){
   if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){
    canvas.width=w*d;canvas.height=h*d
   }
+  bound()
   c.resetTransform()
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(d*camera.z,0,0,d*camera.z,d*(w/2+camera.x),d*(h/2+camera.y))
   const bg=graphics.image(graphics.path('scenes','valley'),redraw)
   if(bg){
-   c.save()
-   c.setTransform(d,0,0,d,0,0)
-   const scale=Math.max(w/bg.width,h/bg.height)
-   c.drawImage(bg,(w-bg.width*scale)/2,Math.min(0,h*.19-bg.height*scale*.14),bg.width*scale,bg.height*scale)
-   c.restore()
+   // Same world transform as the buildings. Mirror the valley at its edges.
+   const width=1120
+   const extent=(w/2+Math.abs(camera.x))/camera.z
+   const copies=Math.floor(extent/width+.5)
+   for(let i=-copies;i<=copies;i++){
+    c.save()
+    c.translate(i*width,0)
+    if(i%2)c.scale(-1,1)
+    c.drawImage(bg,-width/2-.25,-550,width+.5,1700)
+    c.restore()
+   }
   }else tile(0,0,40,'#8bc65f')
   if(!proposal){
-   c.save()
-   c.lineWidth=2;c.strokeStyle='#fff8c4ba';c.setLineDash([6,5])
-   tile(min,min,f.landSize,'#b3dc7112')
-   c.restore()
    for(const [group,key,x,y,size] of [
     ['decor','tractor',12,20,82],['decor','hay',12,22,50],
     ['decor','bush',24,28,55],['decor','sunflowers',25,20,54],
@@ -270,18 +273,27 @@ function farmMap(s,ticket){
   const [a,b]=world(x,y)
   proposal.x=Math.round(a-proposal.width/2);proposal.y=Math.round(b-proposal.height/2)
  }
- function zoom(factor){
-  camera.z=Math.max(.45,Math.min(2.4,camera.z*factor));bound();draw()
+ function minimumZoom(){
+  return Math.max(.75,canvas.clientHeight/1100)
+ }
+ function zoom(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+  const next=Math.max(minimumZoom(),Math.min(2.4,camera.z*factor))
+  const ratio=next/camera.z
+  camera.x+=(x-canvas.clientWidth/2-camera.x)*(1-ratio)
+  camera.y+=(y-canvas.clientHeight/2-camera.y)*(1-ratio)
+  camera.z=next
+  draw()
  }
  function bound(){
-  for(const axis of ['x','y']){
-   const max=(axis==='x'?500:250)*camera.z
-   camera[axis]=Math.min(max,Math.max(-max,camera[axis]))
-  }
+  camera.z=Math.max(minimumZoom(),camera.z)
+  const z=camera.z,h=canvas.clientHeight/2
+  camera.x=Math.max(-500*z,Math.min(500*z,camera.x))
+  camera.y=Math.max(h-1150*z,-280*z,Math.min(550*z-h,280*z,camera.y))
  }
  const fingers=new Map()
  let dragged=false,dist=0
  canvas.onpointerdown=e=>{
+  if(e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,[e.offsetX,e.offsetY]);dragged=fingers.size>1;dist=0
  }
@@ -291,7 +303,7 @@ function farmMap(s,ticket){
   if(fingers.size>1){
    fingers.set(e.pointerId,[e.offsetX,e.offsetY])
    const [a,b]=fingers.values(),next=Math.hypot(a[0]-b[0],a[1]-b[1])
-   if(dist)zoom(next/dist)
+   if(dist)zoom(next/dist,(a[0]+b[0])/2,(a[1]+b[1])/2)
    dist=next;return
   }
   const dx=e.offsetX-x,dy=e.offsetY-y
@@ -302,6 +314,7 @@ function farmMap(s,ticket){
  }
  canvas.onpointercancel=e=>fingers.delete(e.pointerId)
  canvas.onpointerup=e=>{
+  if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
   if(dragged)return
   if(proposal){locate(e.offsetX,e.offsetY);confirmPlace();return}
@@ -313,7 +326,7 @@ function farmMap(s,ticket){
     const [x,y]=center(b)
     const dx=e.offsetX-canvas.clientWidth/2-camera.x-x*camera.z
     const dy=e.offsetY-canvas.clientHeight/2-camera.y-y*camera.z
-    return (output[b.kind] && Math.abs(dx)<16 && Math.abs(dy+b.width*19*camera.z+10)<16) ||
+    return (output[b.kind] && Math.abs(dx)<16 && Math.abs(dy+b.width*19*camera.z+10*Math.min(1,camera.z))<16) ||
       (Math.abs(dx)<b.width*11*camera.z && dy<0 && dy>-b.width*18*camera.z)
    })
    if(pointer)return select(pointer)
@@ -324,7 +337,7 @@ function farmMap(s,ticket){
    menu.replaceChildren();btn(f.landSize===32?'Граница фермы':'Расширение через офис',home)
   }else home()
  }
- canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.9:1.1)}
+ canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.9:1.1,e.offsetX,e.offsetY)}
  const [plus,minus,reset]=box.querySelectorAll('button')
  plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2)
  reset.onclick=()=>{camera={x:0,y:0,z:Math.min(2.4,Math.max(1.15,innerWidth/300),innerHeight/320)};draw()}
