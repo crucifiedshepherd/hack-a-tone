@@ -1,3 +1,4 @@
+-- АРХИВ. Проект этапа 0. Актуальный снимок находится в docs/schema.sql.
 PRAGMA foreign_keys = ON;
 CREATE TABLE universities(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE users(id INTEGER PRIMARY KEY, telegram_id TEXT UNIQUE NOT NULL, nickname TEXT NOT NULL, university_id INTEGER REFERENCES universities);

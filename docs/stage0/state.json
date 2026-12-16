@@ -3,7 +3,7 @@
   "player": {
     "id": 1,
     "nickname": "Игрок 1",
-    "universityId": 1,
+    "universityId": null,
     "points": 0,
     "rank": 1
   },
@@ -116,13 +116,8 @@
     "mapVersion": 1,
     "nextId": 16
   },
-  "quiz": {
-    "id": 7,
-    "title": "Экономика фермы",
-    "startsAt": 1800000060,
-    "endsAt": 1800000160,
-    "status": "scheduled"
-  },
+  "quiz": null,
+  "contracts": [],
   "market": {
     "period": 2000000,
     "prices": {
@@ -132,14 +127,22 @@
       "cheese": 24
     }
   },
-  "contracts": [
+  "universities": [
     {
       "id": 1,
-      "product": "flour",
-      "quantity": 20,
-      "coins": 300,
-      "rp": 15,
-      "expiresAt": 1800003600
+      "name": "Финуниверситет"
+    },
+    {
+      "id": 2,
+      "name": "ВШЭ"
+    },
+    {
+      "id": 3,
+      "name": "МГТУ"
+    },
+    {
+      "id": 4,
+      "name": "Другой вуз"
     }
   ],
   "sizes": {
