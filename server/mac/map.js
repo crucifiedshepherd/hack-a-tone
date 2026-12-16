@@ -15,6 +15,7 @@ function farmMap(s,ticket){
  bar.setAttribute('aria-label','Заполнение склада')
  const amount=document.createElement('span'), status=document.createElement('span')
  stock.append(amount,bar,status)
+ graphics.icon(stock,'extras','storage-box')
  panel.append(stock)
  const output={field:'wheat',mill:'flour',dairy:'milk',cheese_factory:'cheese'}
  let proposal=null, syncing=false, selected=null, retry=0
@@ -165,14 +166,14 @@ function farmMap(s,ticket){
    c.save()
    c.setTransform(d,0,0,d,0,0)
    const scale=Math.max(w/bg.width,h/bg.height)
-   c.drawImage(bg,(w-bg.width*scale)/2,(h-bg.height*scale)*.73,bg.width*scale,bg.height*scale)
+   c.drawImage(bg,(w-bg.width*scale)/2,Math.min(0,h*.19-bg.height*scale*.14),bg.width*scale,bg.height*scale)
    c.restore()
   }else tile(0,0,40,'#8bc65f')
   if(!proposal){
    c.save()
    c.lineWidth=2;c.strokeStyle='#fff8c4ba';c.setLineDash([6,5])
    tile(min,min,f.landSize,'#b3dc7112')
-   c.stroke();c.restore()
+   c.restore()
    for(const [group,key,x,y,size] of [
     ['decor','tractor',12,20,82],['decor','hay',12,22,50],
     ['decor','bush',24,28,55],['decor','sunflowers',25,20,54],
@@ -187,6 +188,7 @@ function farmMap(s,ticket){
    }
   }
   if(proposal){
+   c.save();c.strokeStyle='#fff9cd';tile(min,min,f.landSize,'#ffffff08');c.stroke();c.restore()
    for(let x=min;x<40-min;x++)for(let y=min;y<40-min;y++)tile(x,y,.94,'#ffffff2b')
    tile(proposal.x,proposal.y,proposal.width,validate(proposal)?'#fb6156':'#27ad66')
   }
@@ -201,14 +203,21 @@ function farmMap(s,ticket){
  }
  function home(){
   proposal=null;selected=null;menu.replaceChildren()
-  btn('Построить',()=>catalog(false),false,'build');btn('Декор',()=>catalog(true),false,'farm')
-  btn('Обновить',()=>show());draw()
+  btn('Построить',()=>catalog(false),false);btn('Декор',()=>catalog(true))
+  menu.className='tools home'
+  graphics.icon(menu.firstChild,'extras','hammer')
+  graphics.icon(menu.lastChild,'extras','flower-pot')
+  draw()
  }
  function catalog(decor){
+  menu.className='tools catalog'
   menu.replaceChildren()
   for(const [kind,cost] of Object.entries(s.buildPrices)){
    if(decor!==(s.sizes[kind]===1))continue
-   btn(labels[kind]+' · '+cost,()=>place({kind,width:s.sizes[kind],height:s.sizes[kind]}),cost>f.coins)
+   btn(labels[kind].replace(/^.*? /u,'')+' · '+cost,()=>place({kind,width:s.sizes[kind],height:s.sizes[kind]}),cost>f.coins)
+   const img=document.createElement('img')
+   img.alt='';img.src=graphics.sprite({kind,level:1})||''
+   menu.lastChild.prepend(img)
   }
   btn('Назад',home)
  }
@@ -229,6 +238,7 @@ function farmMap(s,ticket){
   confirmPlace()
  }
  function confirmPlace(){
+  menu.className='tools placing'
   const b=proposal, reason=validate(b)
   const desc=document.createElement('p')
   desc.className='description';desc.textContent=title(b)+' · '+b.width+'×'+b.height+' · Выбери место на карте'
@@ -237,6 +247,7 @@ function farmMap(s,ticket){
   btn('Отмена',home);draw()
  }
  function select(b){
+  menu.className='tools'
   menu.replaceChildren()
   selected=b
   const desc=document.createElement('p')
@@ -309,13 +320,14 @@ function farmMap(s,ticket){
   }
   if(x<min||y<min||x>=40-min||y>=40-min){
    selected=null
+   menu.className='tools'
    menu.replaceChildren();btn(f.landSize===32?'Граница фермы':'Расширение через офис',home)
   }else home()
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.9:1.1)}
  const [plus,minus,reset]=box.querySelectorAll('button')
  plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2)
- reset.onclick=()=>{camera={x:0,y:0,z:1.35};draw()}
+ reset.onclick=()=>{camera={x:0,y:0,z:Math.min(2.4,Math.max(1.15,innerWidth/300),innerHeight/320)};draw()}
  observer=new ResizeObserver(draw);observer.observe(canvas)
  updateStock()
  home()

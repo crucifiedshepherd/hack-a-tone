@@ -19,3 +19,78 @@
 .farm-art .tabs img {width:21px;filter:brightness(0) invert(1)}
 .farm-art .tabs .active {background:var(--accent);color:var(--ink);border-radius:14px;padding:5px 13px}
 .farm-art .tabs .active img {filter:none}
+
+/* Game windows and floating controls */
+body.farm-art {
+ --ink:#163f34;--panel:#fff9e7;--cream:#213e30;--accent:#ffce55;
+ --safe:max(10px,env(safe-area-inset-bottom));--top:max(12px,env(safe-area-inset-top));
+ background:#88b958 var(--valley,none) center 15%/cover fixed;
+ font-family:ui-rounded,'Trebuchet MS',system-ui,sans-serif;
+}
+.farm-art main{max-width:530px;margin:6vh auto 120px;width:calc(100% - 24px);background:#fff2cf;border:4px solid #fff9df;border-radius:28px;padding:16px;box-shadow:0 6px #9a6434,0 15px 50px #19391d50}
+.farm-art header{display:block;color:var(--ink);padding:0 2px 6px}
+.farm-art header small{display:none}
+.farm-art h1{font-size:28px;font-weight:900;margin:0 0 8px}
+.farm-art #info:not(.resources),.farm-art article small{color:#526348}
+.farm-art button{cursor:pointer;transition:transform .12s;background:#fffaf0;color:var(--ink);box-shadow:0 3px #d2ae73;font-size:15px;padding:13px;font-weight:800}
+.farm-art button:active{transform:translateY(2px)}
+.farm-art button:disabled{cursor:default}
+.farm-art article{border:1px solid #edd9ac;padding:14px}
+.farm-art article>img{width:64px;float:right;margin-left:10px}
+.farm-art article:has(>img){display:flow-root}
+.farm-art .link{display:flex;align-items:center;gap:12px;padding:8px 14px}
+.link img{width:42px}
+.link:after{content:'›';margin-left:auto;font-size:24px}
+.farm-art .metric.me,.farm-art .selected,.farm-art .primary,.farm-art .product button,.farm-art .tools button:first-child{background:#ffcf56;color:#49300b}
+.farm-art .switch button{padding:12px 2px;font-size:clamp(11px,3vw,14px)}
+.farm-art .metric img{background:none}
+.farm-art .market,.farm-art .reward-head,.farm-art .summary h2{color:white;border-radius:16px}
+.farm-art .market{background:#186346 var(--market) right center/auto 100% no-repeat;font-size:18px;font-weight:800}
+.farm-art .product img{float:left;margin:0 12px 0 0;width:54px}
+.product input{accent-color:#278556;margin:14px 0 4px}
+.farm-art .product button{text-align:center;margin:5px 0}
+.farm-art nav,.farm-art .tools,.farm-art .stock,.farm-art .summary,.farm-art .zoom button,.farm-art #info.resources span{
+ background:#184737;color:#fff9e6;border:2px solid #fff1bd;box-shadow:0 3px #674826,0 5px 12px #203c2435;
+}
+.farm-art nav{bottom:var(--safe);width:min(480px,96%);border-radius:24px;padding:5px}
+.farm-art nav button{padding:7px 0;background:none;color:white;box-shadow:none;font-size:clamp(10px,2.9vw,13px);border-radius:17px}
+.farm-art nav .active{background:#ffce55;color:#473311}
+.farm-art #info.resources span{font-size:clamp(11px,3vw,15px);border-radius:24px;padding:4px 5px}
+.farm-art #info.resources img{width:clamp(20px,6vw,32px)}
+body:has(.land){overflow:hidden}
+body:has(.land) main{margin:0;padding:0;border:none;box-shadow:none}
+.farm-art section .land.landscape{position:fixed;inset:0;height:100%;border:0;border-radius:0;filter:none}
+body:has(.land) header{position:fixed;top:var(--top);left:3%;width:94%;z-index:2;pointer-events:none}
+body:has(.land) h1{display:none}
+body:has(.land) #info.resources{gap:5px}
+body:has(.land) #info.resources span{flex:0 1 auto;padding-right:9px}
+body:has(.land) #info.resources span:nth-child(2){order:-2}
+body:has(.land) #info.resources span:nth-child(3){order:-1;margin-right:auto}
+.farm-art .zoom{bottom:40%;right:12px;width:40px}
+.farm-art .zoom button{color:white;padding:5px;font-size:20px;border-radius:50%;height:40px;margin-bottom:8px}
+.farm-art section:has(.land)>button{position:fixed;z-index:1;top:calc(var(--top) + 60px);width:68px;left:10px;background:none;border:0;padding:0;box-shadow:none;color:white;text-shadow:0 2px 3px #223a16,0 0 5px #213310;font-size:13px;text-align:center;margin:0}
+.farm-art section:has(.land)>.banner{left:auto;right:10px}
+section:has(.land)>button img{display:block;width:52px;margin:auto;filter:drop-shadow(0 3px 2px #47350d66)}
+.farm-art .tools,.farm-art .stock,.farm-art .summary,section:has(.land)>p{position:fixed;left:50%;transform:translateX(-50%);z-index:2;bottom:calc(var(--safe) + 82px);border-radius:20px;padding:9px;width:min(94%,440px);max-height:40dvh;overflow:auto}
+.farm-art .tools button{font-size:14px;padding:9px}
+.farm-art .tools.home{left:auto;right:14px;transform:none;width:auto;background:none;border:none;box-shadow:none;padding:0 0 6px;overflow:visible}
+.farm-art .home button{display:grid;gap:0;flex:auto;width:76px;padding:3px;font-size:12px;border:2px solid #fff2b6;box-shadow:0 3px #935c25}
+.farm-art .home img:first-child,.farm-art .catalog img{height:40px;filter:none}
+.farm-art .stock{left:12px;transform:none;width:145px;margin:0;display:grid;grid-template-columns:31px 1fr;gap:2px;font-size:12px;padding:8px}
+.stock img{width:30px;grid-row:span 3}
+.stock progress{accent-color:#ffcf56}
+.tools:not(.home)~.stock{display:none}
+.farm-art .summary,section:has(.land)>p{top:calc(var(--top) + 58px);bottom:auto;margin:0;font-size:13px;width:fit-content;max-width:90%;background:#184737;color:white}
+.farm-art .summary small{color:white}
+.summary:not(.open)>:not(:first-child){display:none}
+.farm-art .summary button{color:white;box-shadow:none;margin:0;padding:4px;font-size:13px}
+.farm-art .summary.open{width:min(360px,92%)}
+.farm-art .summary.open button:last-child{background:#ffcf56;color:#173c30;padding:10px}
+@media(max-width:350px){.farm-art .stock{width:132px;left:4px}.farm-art .tools.home{right:4px}.farm-art .home button{width:66px}.farm-art main{padding:10px}}
+@media(max-height:520px){.farm-art nav button{display:flex;justify-content:center}.farm-art nav img{display:none}.farm-art .tools,.farm-art .stock{bottom:55px}.farm-art .zoom{bottom:25%}.farm-art .zoom button{height:32px;padding:0}.farm-art .tools{max-height:32dvh}}
+.farm-art .switch .selected{background:#184737;color:white}
+.farm-art button:not(:disabled):hover{filter:brightness(1.05)}
+.farm-art .rule{background:#e8dfbf}
+.farm-art .tools.catalog button:disabled{opacity:1;background:#cdd7c6;color:#415446}
+@media(min-height:650px){.farm-art .zoom{bottom:calc(var(--safe) + 171px)}}
+@media(max-width:370px){.farm-art #info.resources{flex-wrap:wrap}.farm-art #info.resources span{padding:3px;font-size:10px}}

@@ -97,6 +97,7 @@ const demo=!!document.querySelector('meta[name="local-demo"]')
 const demoQuery=demo&&new URLSearchParams(location.search).get('demo')==='2'?'?demo=2':''
 if(demo)document.querySelector('header small').textContent+=' · ДЕМО '+(demoQuery?'2':'1')
 app?.ready()
+app?.expand?.()
 async function api(name,input={}){
  const r=await fetch('/api/'+name+demoQuery,{method:'POST',headers:{'Content-Type':'application/json',...(demo?{}:{'X-Telegram-Init-Data':app.initData})},body:JSON.stringify(input)})
  if(!r.ok) throw Error((await r.json()).error)
@@ -106,11 +107,14 @@ function line(text,action){
  const el=document.createElement(action?'button':'p')
  el.textContent=text
  if(action)el.onclick=action
+ const art={'Моя команда':'team-case','Развитие и награды':'gift','Кейс-турниры':'team-case','Проверить расписание':'clock','Таблица лидеров':'podium','На ферму':'signpost'}[text]
+ if(art&&action){el.className='link';graphics.icon(el,'extras',art)}
  panel.append(el)
 }
 const heading=document.querySelector('h1')
-let timer,screen=0,observer,camera={x:0,y:0,z:1.35}
+let timer,screen=0,observer,camera={x:0,y:0,z:Math.min(2.4,Math.max(1.15,innerWidth/300),innerHeight/320)}
 function reset(title){
+ window.scrollTo(0,0)
  observer?.disconnect()
  clearInterval(timer)
  info.className=''
@@ -272,6 +276,7 @@ function ratings(data,index=0){
  for(const p of entries){
   const title=teams?p.name:schools?p.name+' · '+p.students+' уч.':p.nickname
   row(card,p.rank+'. '+title,p.points+' RP',p.me)
+  if(p.rank<=3)graphics.icon(card.lastChild.firstChild,'items','medal-'+p.rank)
  }
 }
 async function cases(path='cases',input={},selected=null){
@@ -384,6 +389,11 @@ async function tournament(path='quiz',input={}){
    info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ждём анонса организатора'
    if(q?.qualifying)line('Квиз отбора на чемпионат')
    if(r)line('Верных ответов: '+r.correct+' из '+q.total+'. Бонус за место: '+r.bonus+' RP.')
+   if(!q){
+    const quiz=block('Личный квиз')
+    graphics.icon(quiz,'extras','quiz-cards')
+    note(quiz,'Вопросы на время. Зарабатывай RP для себя и своего вуза.')
+   }
    line('Кейс-турниры',()=>cases())
    line('Проверить расписание',()=>tournament())
    line('Таблица лидеров',()=>tournament('leaderboard'))
@@ -417,13 +427,14 @@ const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',offi
 const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
 const tabs=['Ферма','Рынок','Турниры','Рейтинг','Профиль']
 function nav(active){
+ document.body.dataset.tab=active
  const bar=document.querySelector('nav')
  bar.replaceChildren()
  tabs.forEach((text,i)=>{
   const button=document.createElement('button')
   button.textContent=text
   graphics.icon(button,'icons',['farm','market','tournaments','rank','profile'][i])
-  if(i===active)button.className='active'
+  if(i===active){button.className='active';button.setAttribute('aria-current','page')}
   button.onclick=()=>i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)
   bar.append(button)
  })
@@ -441,6 +452,10 @@ function renderProduction(report){
  const minutes=Math.floor(report.seconds/60)
  const card=block('На ферме за '+minutes+' мин')
  card.className='summary'
+ const toggle=document.createElement('button')
+ toggle.textContent='Отчёт за '+minutes+' мин'
+ toggle.onclick=()=>card.classList.toggle('open')
+ card.prepend(toggle)
  for(const [key,n] of Object.entries(report.delta)){
   if(n)row(card,products[key],(n>0?'+':'')+n)
  }
@@ -471,7 +486,9 @@ function rewardLink(s){
  const ready=rewardsAvailable(s)
  link.classList.toggle('primary',ready)
  const left=s.farm.progress.boostUntil-s.serverTime
- link.textContent=(ready?'Забрать награды':'Развитие и награды')+' · серия '+s.farm.progress.streak+' дн.'+(left>0?' · ×'+s.progression.boostFactor+' '+Math.ceil(left/60)+' мин':'')
+ link.title=(ready?'Забрать награды':'Развитие и награды')+' · серия '+s.farm.progress.streak+' дн.'+(left>0?' · ×'+s.progression.boostFactor+' '+Math.ceil(left/60)+' мин':'')
+ link.textContent=left>0?'×'+s.progression.boostFactor+' · '+Math.ceil(left/60)+' мин':'Награды'
+ graphics.icon(link,'extras',ready?'gift':'chest-closed')
 }
 async function show(name='state',input={},tab=0){
  const ticket=reset(tabs[tab]||'Развитие и награды')
@@ -503,15 +520,17 @@ async function show(name='state',input={},tab=0){
    panel.lastChild.className='banner market'
    for(const [product,quantity] of Object.entries(f.inventory)){
     const price=s.market.prices[product]
-    line(products[product]+' · '+quantity+' шт. по '+price)
-    panel.lastChild.className='metric'
-    graphics.icon(panel.lastChild,'items',product)
+    const productCard=block(products[product])
+    productCard.className='product'
+    graphics.icon(productCard,'items',product)
+    note(productCard,quantity+' шт. в наличии · '+price+' монет за шт.')
     if(quantity){
      const count=document.createElement('input')
      count.setAttribute('aria-label','Количество · '+products[product]);count.type='range';count.min=1;count.max=quantity;count.value=quantity
-     count.style.width='100%';panel.append(count)
+     count.style.width='100%';productCard.append(count)
      line('',()=>show('market/sell',{version,product,quantity:Number(count.value),period:s.market.period},1))
      const button=panel.lastChild
+     productCard.append(button)
      count.oninput=()=>button.textContent='Продать '+count.value+' за '+count.value*price
      count.oninput()
     }
@@ -522,6 +541,9 @@ async function show(name='state',input={},tab=0){
    rewardLink(s)
    line(s.quiz?s.quiz.title+' · '+({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]+' →':'Расписание турниров →',()=>tournament())
    panel.lastChild.className='banner'
+   panel.lastChild.title=panel.lastChild.textContent
+   panel.lastChild.textContent=s.quiz?({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]:'Квизы'
+   graphics.icon(panel.lastChild,'extras','quiz-cards')
    if(report && report.seconds>=60)renderProduction(report)
    farmMap(s,ticket)
   }
