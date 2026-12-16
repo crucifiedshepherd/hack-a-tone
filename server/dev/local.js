@@ -1,3 +1,4 @@
+import {prepareQuiz} from '../mac/quiz.js'
 import {handle,routes} from '../mac/actions.js'
 // Local test accounts only. This file is outside the deployed tgcloud directory.
 import { createServer } from 'node:http'
@@ -6,7 +7,9 @@ import {universities} from '../tgcloud/lib/profile.js'
 
 const sql = new DatabaseSync(new URL('../local.sqlite', import.meta.url))
 sql.exec('CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY AUTOINCREMENT, telegram_id INTEGER UNIQUE NOT NULL, university_id INTEGER, farm TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0)')
+prepareQuiz(sql)
 const db = {
+  sql,
   get: (query, params) => sql.prepare(query).get(params),
   run: (query, params) => sql.prepare(query).run(params)
 }

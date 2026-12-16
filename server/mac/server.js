@@ -1,3 +1,4 @@
+import {prepareQuiz} from '../mac/quiz.js'
 import {handle,routes} from '../mac/actions.js'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
@@ -9,7 +10,9 @@ const botId = '9254790419'
 const page = readFileSync(new URL('./index.html',import.meta.url))
 const sql = new DatabaseSync(new URL('../players.sqlite',import.meta.url))
 sql.exec('CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY AUTOINCREMENT, telegram_id INTEGER UNIQUE NOT NULL, university_id INTEGER, farm TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0)')
+prepareQuiz(sql)
 const db = {
+  sql,
   get:(query,args)=>sql.prepare(query).get(args),
   run:(query,args)=>sql.prepare(query).run(args)
 }
@@ -37,7 +40,7 @@ createServer(async(req,res)=>{
       body+=part
       if(body.length>4096) return reply(413,{error:'TOO_LARGE'})
     }
-    const state=await handle(db,id,now,req.url,JSON.parse(body||'{}'))
+    const state=await handle(db,id,Math.floor(Date.now()/1000),req.url,JSON.parse(body||'{}'))
     reply(state.error?.startsWith('STALE_') ? 409 : state.error ? 400 : 200,state)
   } catch (e) {
     reply(e instanceof SyntaxError ? 400 : 500,{error:'REQUEST_FAILED'})

@@ -29,10 +29,57 @@ function line(text,action){
  if(action)el.onclick=action
  panel.append(el)
 }
+const heading=document.querySelector('h1')
+let timer,screen=0
+function reset(title){
+ clearInterval(timer)
+ heading.textContent=title
+ panel.replaceChildren()
+ return ++screen
+}
+async function tournament(path='quiz',input={}){
+ const ticket=reset(path==='leaderboard'?'Рейтинг':'Квиз фермы')
+ info.textContent='Подключаемся…'
+ const start=Date.now()
+ try{
+  const q=await api(path,input)
+  if(ticket!==screen)return
+  if(path==='leaderboard'){
+   info.textContent='Личный зачёт · топ 50'
+   for(const p of q)line(p.rank+' · '+p.nickname+(p.me?' (вы)':'')+' — '+p.points+' RP')
+  }else if(!q||q.status==='finished'){
+   const r=q?.result
+   info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':'5 вопросов · по 20 секунд'
+   if(r)line('Верных ответов: '+r.correct+' из 5. Бонус за место: '+r.bonus+' RP.')
+   line('Начать общий квиз',()=>tournament('quiz/start',{previousId:q?.id??null}))
+   line('Таблица лидеров',()=>tournament('leaderboard'))
+  }else{
+   const item=q.question
+   if(item){
+    line(item.prompt)
+    item.options.forEach((text,choice)=>{
+     if(item.choice===null)line(text,()=>tournament('quiz/answer',{id:q.id,pos:item.pos,choice}))
+     else if(item.choice===choice)line('Ответ принят · '+text)
+    })
+   }else line('Все игроки начинают одновременно. За участие даётся 10 RP, за каждый верный ответ ещё 10 RP. Бонус за место — до 40 RP.')
+   const deadline=Date.now()+(item?.closesAt??q.startsAt)*1000-q.serverTime*1000-(Date.now()-start)/2
+   timer=setInterval(()=>{
+    const left=Math.max(0,Math.ceil((deadline-Date.now())/1000))
+    info.textContent=(item?'Вопрос '+(item.pos+1)+' из '+q.total:'До старта')+' · '+left+' с'
+    if(!left)tournament('quiz/result',{id:q.id})
+   },250)
+  }
+ }catch(e){
+  if(ticket!==screen)return
+  info.textContent=e.message==='STALE_QUESTION'?'Время ответа истекло':'Проверь состояние раунда'
+  line('Продолжить',()=>tournament())
+ }
+ line('На ферму',()=>show())
+}
 const labels={office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
 const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
 async function show(name='state',input={}){
- panel.replaceChildren()
+ reset("Моя ферма")
  if(!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
  line('Обновляем ферму…')
  try{
@@ -45,6 +92,9 @@ async function show(name='state',input={}){
  for(const u of s.universities)line(u.name,()=>show('profile',{universityId:u.id}))
  return
  }
+ const q=s.quiz
+ line(q && q.status!=='finished'?'🏆 Присоединиться к квизу':q?.result?'🏆 Итоги квиза · +'+q.result.points+' RP':'🏆 Квиз · до 100 RP',()=>tournament())
+ line('Таблица лидеров · место '+s.player.rank,()=>tournament('leaderboard'))
  const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
  line(s.universities.find(u=>u.id===s.player.universityId)?.name+' · Склад '+used+' / '+f.capacity)
  const grid=document.createElement('div')

@@ -1,8 +1,11 @@
+import {quiz} from './quiz.js'
 import {loadState,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
-export const routes=['/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
+export const routes=['/api/leaderboard','/api/quiz/start','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
 export async function handle(db,id,now,path,input){
+  const current=db.sql ? quiz(db.sql,id,now,path,input) : null
+  if(path.startsWith('/api/quiz') || path==='/api/leaderboard') return current
   const choice=path==='/api/profile' ? (input?.universityId??null) : undefined
   const state=await loadState(db,{initData:{user:{id}}},now,choice)
   if(state.error) return state
@@ -20,5 +23,5 @@ export async function handle(db,id,now,path,input){
       {':id':id,':before':before,':after':after})
     if(result.changes!==1) return {error:'STALE_VERSION'}
   }
-  return {...state,universities,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.slot,upgradeCost(b)]))}
+  return {...state,quiz:current,universities,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.slot,upgradeCost(b)]))}
 }
