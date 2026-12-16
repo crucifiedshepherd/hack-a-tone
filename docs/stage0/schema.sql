@@ -1,0 +1,8 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE universities(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+CREATE TABLE users(id INTEGER PRIMARY KEY, telegram_id TEXT UNIQUE NOT NULL, nickname TEXT NOT NULL, university_id INTEGER REFERENCES universities);
+CREATE TABLE farms(user_id INTEGER PRIMARY KEY REFERENCES users, coins INTEGER NOT NULL DEFAULT 100 CHECK(coins>=0), field INTEGER NOT NULL DEFAULT 1 CHECK(field BETWEEN 1 AND 3), warehouse INTEGER NOT NULL DEFAULT 1 CHECK(warehouse BETWEEN 1 AND 3), turn INTEGER NOT NULL DEFAULT 0 CHECK(turn>=0));
+CREATE TABLE quizzes(id INTEGER PRIMARY KEY, title TEXT NOT NULL, starts_at INTEGER NOT NULL, settled_at INTEGER);
+CREATE TABLE questions(quiz_id INTEGER REFERENCES quizzes, pos INTEGER CHECK(pos BETWEEN 0 AND 4), prompt TEXT NOT NULL, options_json TEXT NOT NULL, correct INTEGER NOT NULL CHECK(correct BETWEEN 0 AND 3), PRIMARY KEY(quiz_id,pos)) WITHOUT ROWID;
+CREATE TABLE answers(user_id INTEGER REFERENCES users, quiz_id INTEGER, pos INTEGER, choice INTEGER NOT NULL CHECK(choice BETWEEN 0 AND 3), received_at INTEGER NOT NULL, PRIMARY KEY(user_id,quiz_id,pos), FOREIGN KEY(quiz_id,pos) REFERENCES questions) WITHOUT ROWID;
+CREATE TABLE scores(user_id INTEGER REFERENCES users, source TEXT CHECK(source IN ('farm','quiz')), source_id INTEGER, points INTEGER NOT NULL CHECK(points>=0), PRIMARY KEY(user_id,source,source_id)) WITHOUT ROWID;

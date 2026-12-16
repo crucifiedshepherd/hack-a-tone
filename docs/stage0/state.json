@@ -1,0 +1,6 @@
+{
+  "serverTime": 1800000000,
+  "player": {"id": 1, "nickname": "Игрок 1", "universityId": 1, "points": 0, "rank": 1},
+  "farm": {"coins": 100, "field": 1, "warehouse": 1, "turn": 0, "price": 4, "upgradeCost": {"field": 60, "warehouse": 40}},
+  "quiz": {"id": 7, "title": "Экономика фермы", "startsAt": 1800000060, "endsAt": 1800000160, "status": "scheduled"}
+}
