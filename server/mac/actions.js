@@ -29,20 +29,36 @@ export async function handle(db,id,now,path,input){
   const state=await loadState(db,{initData:{user:{id}}},now,choice)
   if(state.error) return state
   if(db.sql)db.sql.prepare('INSERT OR REPLACE INTO activity VALUES(?,?)').run(state.player.id,now)
+  const error=settleFarm(db,id,now,path,input,state)
+  if(error) return {error}
   const f=state.farm
-  const before=JSON.stringify(f)
-  migrate(f)
-  advance(f,now)
-  if(!['/api/state','/api/profile','/api/stats'].includes(path)){
-    if(!state.player.universityId) return {error:'SELECT_UNIVERSITY'}
-    const error=act(f,path,input??{},state.market)
-    if(error) return {error}
-  }
-  const after=JSON.stringify(f)
-  if(after!==before){
+  return {...state,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
+}
+
+function settleFarm(db,id,now,path,input,state){
+  const action=!['/api/state','/api/profile','/api/stats'].includes(path)
+  if(action&&!state.player.universityId) return 'SELECT_UNIVERSITY'
+  let before=JSON.stringify(state.farm)
+  for(let attempt=0;attempt<2;attempt++){
+    const f=state.farm
+    migrate(f)
+    advance(f,now)
+    if(action){
+      const error=act(f,path,input??{},state.market)
+      if(error) return error
+    }
+    const after=JSON.stringify(f)
+    if(after===before) return
     const result=db.run('UPDATE players SET farm=:after WHERE telegram_id=:id AND farm=:before',
       {':id':id,':before':before,':after':after})
-    if(result.changes!==1) return {error:'STALE_VERSION'}
+    if(result.changes===1) return
+    if(attempt===1) return 'STALE_VERSION'
+
+    // A concurrent tick can change the stored JSON without changing the version.
+    // Retry from the exact stored text and let act validate the original version.
+    const row=db.get('SELECT farm FROM players WHERE telegram_id=:id',{':id':id})
+    if(!row) return 'STALE_VERSION'
+    before=row.farm
+    state.farm=JSON.parse(before)
   }
-  return {...state,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
 }
