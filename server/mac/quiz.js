@@ -1,3 +1,4 @@
+import {topics} from './stats.js'
 const questions = [
   ['Поле даёт 10 пшеницы в минуту. Сколько получится за 4 минуты?', ['14','40','30','50'],1],
   ['Сколько муки получится из 12 пшеницы при расходе 2 на партию?', ['6','8','12','24'],0],
@@ -5,6 +6,7 @@ const questions = [
   ['Что выгоднее продать при цене молока 8 и сыра 24?', ['2 молока','1 сыр','Одинаково','1 молоко'],1],
   ['Улучшение стоит 150 и приносит дополнительно 30 монет в минуту. Когда оно окупится?', ['2 минуты','3 минуты','4 минуты','5 минут'],3]
 ]
+for(const [i,t] of [0,0,1,2,2].entries())questions[i].push(topics[t])
 export const template={title:'Экономика фермы',questions,seconds:20,participation:10,perHit:10,bonuses:[40,20,10]}
 export function settings(sql,id){
   const row=sql.prepare('SELECT config FROM round_config WHERE id=?').get(id)

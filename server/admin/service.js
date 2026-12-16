@@ -1,3 +1,5 @@
+import {schoolBoard} from '../mac/stats.js'
+import {topics} from '../mac/stats.js'
 import {template,settings,finishDue} from '../mac/quiz.js'
 import {universities} from '../tgcloud/lib/profile.js'
 
@@ -8,7 +10,7 @@ function valid(cfg){
     rp(cfg.participation)&&rp(cfg.perHit)&&Array.isArray(cfg.bonuses)&&cfg.bonuses.length===3&&
     cfg.bonuses.every(rp)&&cfg.bonuses[0]>=cfg.bonuses[1]&&cfg.bonuses[1]>=cfg.bonuses[2]&&
     Array.isArray(cfg.questions)&&cfg.questions.length>0&&cfg.questions.length<=20&&
-    cfg.questions.every(q=>Array.isArray(q)&&q.length===3&&text(q[0],250)&&
+    cfg.questions.every(q=>Array.isArray(q)&&(q.length===3||(q.length===4&&(q[3]===''||topics.includes(q[3]))))&&text(q[0],250)&&
       Array.isArray(q[1])&&q[1].length===4&&q[1].every(v=>text(v,100))&&
       new Set(q[1].map(v=>v.trim().toLowerCase())).size===4&&
       Number.isInteger(q[2])&&q[2]>=0&&q[2]<=3)
@@ -57,7 +59,7 @@ function update(sql,now,a){
     sum(EXISTS(SELECT 1 FROM responses WHERE player=players.id)) participants
     FROM players WHERE university_id IS NOT NULL GROUP BY university_id`).all()
   const drafts=sql.prepare('SELECT * FROM drafts ORDER BY id DESC').all().map(d=>{const config=JSON.parse(d.config);return {...d,config,date:config.scheduledDate}})
-  return {now,stats,schools,universities,drafts,rounds,template}
+  return {now,topics,ranking:schoolBoard(sql,universities,null),stats,schools,universities,drafts,rounds,template}
 }
 export function organize(sql,now,input){
   sql.exec('BEGIN IMMEDIATE')

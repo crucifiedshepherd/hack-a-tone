@@ -1,11 +1,20 @@
+import {statistics,schoolBoard} from './stats.js'
 import {migrate,sizes} from '../tgcloud/lib/map.js'
 import {quiz} from './quiz.js'
 import {loadState,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
-export const routes=['/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
+export const routes=['/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
 export async function handle(db,id,now,path,input){
-  const current=db.sql ? quiz(db.sql,id,now,path,input) : null
+  const current=db.sql ? quiz(db.sql,id,now,path==='/api/ratings'?'/api/leaderboard':path,input) : null
+  if(path==='/api/ratings'||path==='/api/stats'){
+    const player=db.sql.prepare('SELECT id,points,university_id FROM players WHERE telegram_id=?').get(id)
+    if(!player?.university_id)return {error:'SELECT_UNIVERSITY'}
+    if(path==='/api/ratings'){
+      const {rank}=db.sql.prepare('SELECT count(*)+1 rank FROM players WHERE university_id IS NOT NULL AND points>?').get(player.points)
+      return {personal:current,schools:schoolBoard(db.sql,universities,player.university_id),rank,points:player.points}
+    }
+  }
   if(path.startsWith('/api/quiz') || path==='/api/leaderboard') return current
   const choice=path==='/api/profile' ? (input?.universityId??null) : undefined
   const state=await loadState(db,{initData:{user:{id}}},now,choice)
@@ -15,7 +24,7 @@ export async function handle(db,id,now,path,input){
   const before=JSON.stringify(f)
   migrate(f)
   advance(f,now)
-  if(path!=='/api/state' && path!=='/api/profile'){
+  if(!['/api/state','/api/profile','/api/stats'].includes(path)){
     if(!state.player.universityId) return {error:'SELECT_UNIVERSITY'}
     const error=act(f,path,input??{},state.market)
     if(error) return {error}
@@ -26,5 +35,5 @@ export async function handle(db,id,now,path,input){
       {':id':id,':before':before,':after':after})
     if(result.changes!==1) return {error:'STALE_VERSION'}
   }
-  return {...state,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
+  return {...state,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
 }

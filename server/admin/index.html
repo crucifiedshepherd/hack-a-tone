@@ -54,7 +54,9 @@ function home(){
  cards([['Игроков всего',players],['Активны за 24 часа',active],['Участвовали в квизах',participants],['Доля участников',percent(participants,players)]])+
  '<div class="cols"><div><article><h2>Турниры</h2>'+(rounds||'<p class="muted">Пока нет турниров. Начните с шаблона «Экономика фермы».</p>')+'</article><article><h2>Черновики</h2>'+
  (data.drafts.map(d=>'<div class="item row"><b>'+esc(d.config.title)+'</b>'+btn('Редактировать','edit:'+d.id)+'</div>').join('')||'<p class="muted">Здесь появятся сохранённые квизы.</p>')+
- '</article></div><article><h2>Участие по вузам</h2><table><tr><th>Вуз</th><th>Игроки</th><th>Участники</th></tr>'+
+ '</article></div><article><h2>Зачёт вузов</h2><table><tr><th>Место</th><th>Вуз</th><th>RP</th></tr>'+
+ data.ranking.map(r=>'<tr><td>'+r.rank+'</td><td>'+esc(r.name)+'</td><td>'+r.points+'</td></tr>').join('')+
+ '</table><small>Сумма RP всех студентов. «Другой вуз» вне зачёта.</small><br><h2>Участие по вузам</h2><table><tr><th>Вуз</th><th>Игроки</th><th>Участники</th></tr>'+
  data.schools.map(s=>'<tr><td>'+university(s.id)+'</td><td>'+s.players+'</td><td>'+s.participants+'</td></tr>').join('')+
  '</table><small>Участник ответил хотя бы на один вопрос за всё время. Активность за сутки учитывается с момента обновления сервера.</small></article></div>'
 }
@@ -73,6 +75,8 @@ function question(q,i){
  return '<fieldset><legend>Вопрос '+(i+1)+'</legend>'+field('Формулировка','q'+i,q[0],'text','required maxlength=250')+
  '<div class="row">'+q[1].map((v,j)=>field('Вариант '+(j+1),'a'+i+j,v,'text','required maxlength=100')).join('')+
  '</div><label>Правильный вариант<select name="c'+i+'">'+[0,1,2,3].map(n=>'<option value="'+n+'" '+(n===q[2]?'selected':'')+'>'+(n+1)+'</option>').join('')+'</select></label>'+
+ '<label>Тема для Skill Score<select name="t'+i+'"><option value="">Не учитывать</option>'+
+ data.topics.map(t=>'<option '+(q[3]===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>'+
  (draft.config.questions.length>1?btn('Удалить вопрос','remove:'+i):'')+'</fieldset>'
 }
 function editor(){
@@ -93,7 +97,7 @@ function collect(){
  const v=k=>form.elements.namedItem(k).value.trim()
  draft.date=v('starts')
  draft.config={title:v('title'),seconds:+v('seconds'),participation:+v('participation'),perHit:+v('perHit'),bonuses:[0,1,2].map(n=>+v('bonus'+n)),
- questions:draft.config.questions.map((_,i)=>[v('q'+i),[0,1,2,3].map(n=>v('a'+i+n)),+v('c'+i)])}
+ questions:draft.config.questions.map((_,i)=>[v('q'+i),[0,1,2,3].map(n=>v('a'+i+n)),+v('c'+i),v('t'+i)])}
 }
 async function run(action){
  if(busy)return
