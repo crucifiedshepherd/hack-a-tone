@@ -3,13 +3,14 @@ import {quiz} from './quiz.js'
 import {loadState,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
-export const routes=['/api/leaderboard','/api/quiz/start','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
+export const routes=['/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
 export async function handle(db,id,now,path,input){
   const current=db.sql ? quiz(db.sql,id,now,path,input) : null
   if(path.startsWith('/api/quiz') || path==='/api/leaderboard') return current
   const choice=path==='/api/profile' ? (input?.universityId??null) : undefined
   const state=await loadState(db,{initData:{user:{id}}},now,choice)
   if(state.error) return state
+  if(db.sql)db.sql.prepare('INSERT OR REPLACE INTO activity VALUES(?,?)').run(state.player.id,now)
   const f=state.farm
   const before=JSON.stringify(f)
   migrate(f)

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>РСХБ Play · Организатор</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#193e35;font:15px/1.5 system-ui}
+header{background:#103f36;color:white}header div,main{max-width:1180px;margin:auto;padding:20px 4vw}
+header div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header b{font-size:20px;letter-spacing:-.7px}header span{color:#c6e19a}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1.3px}h2{font-size:19px;margin-bottom:12px}
+main>.row{margin:12px 0 24px}button,input,select{font:inherit;border:1px solid #d5dfd9;padding:10px 14px;border-radius:10px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.95)}button:disabled{opacity:.5}
+.primary{background:#126046;color:white;border-color:transparent}.accent{background:#c9ef79;border:0}
+article,fieldset{background:white;border:1px solid #e1e7df;border-radius:18px;padding:22px;margin-bottom:18px;min-width:0}
+.cards,.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.cols{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.cards strong{display:block;font-size:34px;letter-spacing:-1px}
+small,.muted,label{font-size:13px;color:#577168}small{display:block;margin:4px 0}
+.item{border-top:1px solid #e8eee8;padding:16px 0;overflow-wrap:anywhere}
+.tag{display:inline-block;background:#e6f4ce;color:#285d36;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:650}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:10px 3px;border-bottom:1px solid #edf1ed}
+th{font-weight:550;color:#587168}td:last-child,th:last-child{text-align:right}
+input,select{display:block;width:100%;margin:5px 0 12px;color:#163f35}
+fieldset .row label{flex:1;min-width:100px}legend{font-weight:700}
+#error{color:#a9351d;background:#fff0df;position:sticky;top:0;z-index:2;padding:12px}#error:empty{display:none}
+footer{position:sticky;bottom:0;background:#f4f6f2;padding:14px 0;border-top:1px solid #ccd8cf}
+@media(max-width:780px){.cards{grid-template-columns:1fr 1fr;gap:8px}.cols{display:block}article,fieldset{padding:14px}.cards article{margin-bottom:6px}table{font-size:12px}header span{font-size:12px}}
+</style>
+<header><div><b>РСХБ Play</b><span>Панель организатора</span></div></header>
+<main><div id="error" role="alert"></div><div id="view">Загрузка…</div></main>
+<script>
+const view=document.querySelector('#view'),error=document.querySelector('#error')
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(text,action,style='')=>'<button type="button" class="'+style+'" data-action="'+action+'">'+text+'</button>'
+const date=n=>new Date(n*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})
+const percent=(n,d)=>d?Math.round(100*n/d)+'%':'—'
+const cards=items=>'<div class="cards">'+items.map(([label,value])=>'<article><small>'+label+'</small><strong>'+value+'</strong></article>').join('')+'</div>'
+let data,draft,mode='home',busy=false
+const university=id=>esc(data.universities.find(u=>u.id===id)?.name??'—')
+async function api(action,payload={}){
+ const res=await fetch('/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})})
+ const result=await res.json()
+ if(result.error)throw Error(({BUSY:'Уже есть активный или запланированный квиз.',TIME:'Укажите будущее время по Москве в пределах года.',STALE:'Данные изменились. Вернитесь к списку и обновите его.',INVALID_FORM:'Проверьте поля и четыре разных ответа. Бонусы должны идти по убыванию.'})[result.error]||'Проверьте данные.')
+ return result
+}
+function home(){
+ mode='home'
+ const {players,active,participants}=data.stats
+ const rounds=data.rounds.map(r=>{
+  const status=r.settled?'Завершён':r.starts>data.now?'Запланирован':'Идёт'
+  return '<div class="item"><span class="tag">'+status+'</span><h3>'+esc(r.config.title)+'</h3><small>'+date(r.starts)+' МСК · '+r.rows.length+' участн. · '+r.completed+' завершили</small>'+
+  btn('Результаты','results:'+r.id)+' '+btn('Создать копию','copy:'+r.id)+' '+(r.starts>data.now?btn('Вернуть в черновики','cancel:'+r.id):'')+'</div>'
+ }).join('')
+ view.innerHTML='<div class="row"><h1>Обзор турниров</h1><div>'+btn('Обновить','home')+' '+btn('+ Создать квиз','new','primary')+'</div></div>'+
+ cards([['Игроков всего',players],['Активны за 24 часа',active],['Участвовали в квизах',participants],['Доля участников',percent(participants,players)]])+
+ '<div class="cols"><div><article><h2>Турниры</h2>'+(rounds||'<p class="muted">Пока нет турниров. Начните с шаблона «Экономика фермы».</p>')+'</article><article><h2>Черновики</h2>'+
+ (data.drafts.map(d=>'<div class="item row"><b>'+esc(d.config.title)+'</b>'+btn('Редактировать','edit:'+d.id)+'</div>').join('')||'<p class="muted">Здесь появятся сохранённые квизы.</p>')+
+ '</article></div><article><h2>Участие по вузам</h2><table><tr><th>Вуз</th><th>Игроки</th><th>Участники</th></tr>'+
+ data.schools.map(s=>'<tr><td>'+university(s.id)+'</td><td>'+s.players+'</td><td>'+s.participants+'</td></tr>').join('')+
+ '</table><small>Участник ответил хотя бы на один вопрос за всё время. Активность за сутки учитывается с момента обновления сервера.</small></article></div>'
+}
+function results(id){
+ mode='results:'+id
+ const r=data.rounds.find(x=>x.id===id)
+ if(!r)return home()
+ view.innerHTML='<div class="row">'+btn('← Все турниры','home')+btn('Обновить','results:'+id)+'</div><h1>'+esc(r.config.title)+'</h1><p>'+date(r.starts)+' МСК</p><br>'+
+ cards([['Участники',r.rows.length],['Ответили на все',r.completed],['Завершили',percent(r.completed,r.rows.length)],['Вопросы',r.config.questions.length]])+
+ '<article><h2>Результаты игроков</h2><table><tr><th>Место</th><th>Игрок</th><th>Вуз</th><th>Верно / ответов</th><th>RP</th></tr>'+
+ r.rows.map(p=>'<tr><td>'+(p.rank??'—')+'</td><td>№ '+p.player+'</td><td>'+university(p.university)+'</td><td>'+p.hits+' / '+p.answered+'</td><td>'+(p.points??'—')+'</td></tr>').join('')+
+ '</table><small>'+(r.settled?'Баллы начислены.':'Места и баллы появятся после окончания раунда.')+'</small></article>'
+}
+const field=(label,key,value,type='text',extra='')=>'<label>'+label+'<input '+extra+' type="'+type+'" name="'+key+'" value="'+esc(value)+'"></label>'
+function question(q,i){
+ return '<fieldset><legend>Вопрос '+(i+1)+'</legend>'+field('Формулировка','q'+i,q[0],'text','required maxlength=250')+
+ '<div class="row">'+q[1].map((v,j)=>field('Вариант '+(j+1),'a'+i+j,v,'text','required maxlength=100')).join('')+
+ '</div><label>Правильный вариант<select name="c'+i+'">'+[0,1,2,3].map(n=>'<option value="'+n+'" '+(n===q[2]?'selected':'')+'>'+(n+1)+'</option>').join('')+'</select></label>'+
+ (draft.config.questions.length>1?btn('Удалить вопрос','remove:'+i):'')+'</fieldset>'
+}
+function editor(){
+ mode='edit'
+ const c=draft.config
+ const num=(label,key,v,limits='min=0 max=1000')=>field(label,key,v,'number','required '+limits)
+ view.innerHTML='<div class="row"><h1>Редактор квиза</h1>'+btn('← К обзору','back')+'</div><form><fieldset>'+
+ field('Название','title',c.title,'text','required maxlength=80')+'<div class="row">'+num('Секунд на вопрос','seconds',c.seconds,'min=10 max=120')+
+ num('За участие, RP','participation',c.participation)+num('За верный ответ, RP','perHit',c.perHit)+'</div><div class="row">'+
+ c.bonuses.map((b,i)=>num('Место '+(i+1)+', RP','bonus'+i,b)).join('')+'</div></fieldset>'+
+ c.questions.map(question).join('')+(c.questions.length<20?btn('+ Добавить вопрос','add'):'')+
+ '<br><br>'+field('Дата и время начала по Москве. Оставьте пустым для запуска через 10 секунд.','starts',draft.date||'','datetime-local')+
+ '<footer class="row">'+btn('Сохранить черновик','save')+btn('Опубликовать','publish','primary')+'</footer></form>'
+ view.querySelector('form').onsubmit=e=>e.preventDefault()
+}
+function collect(){
+ const form=view.querySelector('form')
+ const v=k=>form.elements.namedItem(k).value.trim()
+ draft.date=v('starts')
+ draft.config={title:v('title'),seconds:+v('seconds'),participation:+v('participation'),perHit:+v('perHit'),bonuses:[0,1,2].map(n=>+v('bonus'+n)),
+ questions:draft.config.questions.map((_,i)=>[v('q'+i),[0,1,2,3].map(n=>v('a'+i+n)),+v('c'+i)])}
+}
+async function run(action){
+ if(busy)return
+ busy=true;error.textContent=''
+ try{
+  const [key,index]=action.split(':'),id=Number(index)
+  if(key==='new'||key==='edit'||key==='copy'){
+   draft=structuredClone(key==='edit'?data.drafts.find(x=>x.id===id):{config:key==='new'?data.template:data.rounds.find(x=>x.id===id).config})
+   editor();scrollTo(0,0);return
+  }
+  if(key==='back'&&!confirm('Выйти без сохранения изменений?'))return
+  if(key==='add'||key==='remove'){
+   collect()
+   if(key==='add')draft.config.questions.push(['',['','','',''],0])
+   else draft.config.questions.splice(id,1)
+   editor();return
+  }
+  if(key==='save'||key==='publish'){
+   if(!view.querySelector('form').reportValidity())return
+   collect()
+   if(key==='publish'&&!confirm('Опубликовать квиз '+(draft.date?'на '+draft.date.replace('T',' ')+' МСК':'со стартом через 10 секунд')+'?'))return
+   Object.assign(draft,await api('save',draft))
+   if(key==='publish')await api('publish',{id:draft.id,revision:draft.revision,starts:draft.date?Date.parse(draft.date+':00+03:00')/1000:null})
+  }
+  if(key==='cancel'&&confirm('Снять квиз с расписания и вернуть в черновики?'))await api('cancel',{id})
+  data=await api('overview')
+  if(key==='results')results(id);else home()
+  scrollTo(0,0)
+ }catch(e){error.textContent=e.message}
+ finally{busy=false}
+}
+view.onclick=e=>{if(e.target.dataset.action)run(e.target.dataset.action)}
+run('home')
+</script></html>

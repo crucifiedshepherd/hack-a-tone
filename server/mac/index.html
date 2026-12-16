@@ -64,11 +64,13 @@ async function tournament(path='quiz',input={}){
    for(const p of q)line(p.rank+' · '+p.nickname+(p.me?' (вы)':'')+' — '+p.points+' RP')
   }else if(!q||q.status==='finished'){
    const r=q?.result
-   info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':'5 вопросов · по 20 секунд'
-   if(r)line('Верных ответов: '+r.correct+' из 5. Бонус за место: '+r.bonus+' RP.')
-   line('Начать общий квиз',()=>tournament('quiz/start',{previousId:q?.id??null}))
+   heading.textContent=q?.title??'Турниры'
+   info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ждём анонса организатора'
+   if(r)line('Верных ответов: '+r.correct+' из '+q.total+'. Бонус за место: '+r.bonus+' RP.')
+   line('Проверить расписание',()=>tournament())
    line('Таблица лидеров',()=>tournament('leaderboard'))
   }else{
+   heading.textContent=q.title
    const item=q.question
    if(item){
     line(item.prompt)
@@ -76,7 +78,7 @@ async function tournament(path='quiz',input={}){
      if(item.choice===null)line(text,()=>tournament('quiz/answer',{id:q.id,pos:item.pos,choice}))
      else if(item.choice===choice)line('Ответ принят · '+text)
     })
-   }else line('Все игроки начинают одновременно. За участие даётся 10 RP, за каждый верный ответ ещё 10 RP. Бонус за место — до 40 RP.')
+   }else line(q.total+' вопр. по '+q.seconds+' с. За участие '+q.participation+' RP, за верный ответ '+q.perHit+' RP. Бонусы за места: '+q.bonuses.join(' / ')+' RP.')
    const deadline=Date.now()+(item?.closesAt??q.startsAt)*1000-q.serverTime*1000-(Date.now()-start)/2
    timer=setInterval(()=>{
     const left=Math.max(0,Math.ceil((deadline-Date.now())/1000))
@@ -143,7 +145,7 @@ async function show(name='state',input={},tab=0){
     }
    }
   }else{
-   line(s.quiz&&s.quiz.status!=='finished'?'Присоединиться к квизу →':'Квиз фермы · до 100 RP →',()=>tournament())
+   line(s.quiz?s.quiz.title+' · '+({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]+' →':'Расписание турниров →',()=>tournament())
    panel.lastChild.className='banner'
    farmMap(s)
    line('Склад '+used+'/'+f.capacity+' · Земля '+f.landSize+'×'+f.landSize)
