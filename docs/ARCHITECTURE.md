@@ -37,14 +37,15 @@ flowchart LR
 
 | Модули | Ответственность |
 |---|---|
-| [mac/server.js](../server/mac/server.js), [mac/auth.js](../server/mac/auth.js) | Вход из Telegram, выдача / и /map.js, ограничение тела, JSON-ответы |
+| [mac/server.js](../server/mac/server.js), [mac/auth.js](../server/mac/auth.js) | Вход из Telegram, ограничение тела, JSON-ответы |
 | [dev/local.js](../server/dev/local.js) | Тестовый HTTP, выбор демо-игрока и фильтр локального Origin |
 | [mac/actions.js](../server/mac/actions.js) | Список маршрутов, диспетчеризация, загрузка и условное сохранение фермы |
 | [tgcloud/lib/profile.js](../server/tgcloud/lib/profile.js), [tgcloud/lib/map.js](../server/tgcloud/lib/map.js) | Регистрация, вузы, начальное состояние, миграция, площадь и пересечения |
-| [mac/farm.js](../server/mac/farm.js) | Циклы, стоимость, строительство, перенос, улучшение, переработка и продажа |
+| [mac/public.js](../server/mac/public.js) | Оба режима отдают страницу, клиентские модули, тему, манифесты и графику по точным путям из манифестов |
+| [mac/farm.js](../server/mac/farm.js), [mac/production.js](../server/mac/production.js) | Циклы, стоимость, строительство, перенос, улучшение, переработка и продажа |
 | [mac/quiz.js](../server/mac/quiz.js), [mac/stats.js](../server/mac/stats.js) | Вопросы, таймер, начисление, история, темы и вузы |
 | [mac/teams.js](../server/mac/teams.js), [mac/cases.js](../server/mac/cases.js) | Ссылки, состав, командный рейтинг, проверка правил, протокол сдачи |
-| [mac/index.html](../server/mac/index.html), [mac/map.js](../server/mac/map.js) | Временный клиент, навигация, Canvas, редактор правил |
+| [mac/index.html](../server/mac/index.html), [mac/map.js](../server/mac/map.js) | Временный клиент, навигация, Canvas, редактор правил, [графика](../server/mac/art.js) и [сводка производства](../server/mac/offline.js) |
 | [admin/server.js](../server/admin/server.js), [admin/service.js](../server/admin/service.js), [admin/index.html](../server/admin/index.html) | Панель, управление турнирами, аналитика |
 | [test](../server/test/) | Тесты node:test на изолированной SQLite |
 

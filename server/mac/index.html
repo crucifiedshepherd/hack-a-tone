@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>РСХБ Play · Ферма</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/art.js"></script>
 <style>
 body{background:#eef4e6;color:#123e31;font:17px system-ui;margin:0}main{max-width:440px;margin:auto;padding:16px}
 header{background:#124d3b;color:white;padding:25px;border-radius:26px}small{color:#d5ee92;letter-spacing:2px}
@@ -40,14 +42,56 @@ section>input:not([type=range]){width:100%;margin-top:14px;padding:14px;border:1
 .rule select:first-child{grid-column:span 2}
 .rule input,.rule button,article select{font:inherit;width:100%;min-width:0;background:white;color:#174b36;border:1px solid #cadaaf;border-radius:8px;padding:8px;font-size:14px;margin:0}
 .metric span:last-child{white-space:normal;text-align:right}
+body{background:var(--ink,#141b25);color:var(--cream,#fffbef)}
+header{background:none;padding:4px 2px 6px}
+header small{font-weight:750;color:var(--accent);letter-spacing:.15em;font-size:11px}
+h1{font-size:26px;letter-spacing:-.7px}
+button,article,nav{background:var(--panel);color:var(--cream)}
+button:active,button:hover,.switch .selected,.metric.me{background:#364761;color:white}
+nav{z-index:5;gap:3px;padding:7px 10px max(7px,env(safe-area-inset-bottom));box-shadow:0 -8px 20px #11162140}
+nav button{display:grid;place-items:center;gap:5px;padding:8px 0}
+nav img,.tools img{height:21px;filter:brightness(0) invert(1)}
+nav .active img,.tools button:first-child img{filter:none}
+nav .active,.tools button:first-child,.zoom button:hover,button.primary{background:var(--accent);color:var(--ink)}
+button:disabled{opacity:.55}
+article small{color:#c3d1db}
+.rule{background:#344359}
+#info.resources{background:transparent;justify-content:space-between;gap:4px;padding:4px 0}
+#info.resources span{padding:4px 7px;background:var(--panel);border-radius:13px;flex:1;justify-content:center;white-space:nowrap}
+#info.resources img{width:24px}
+.banner{background:linear-gradient(90deg,#22293a 5%,#22293acc 46%,transparent 80%),var(--quiz) right center/cover,#22293a;color:var(--cream);padding:16px 38% 16px 16px;border:1px solid #ffffff18;min-height:64px;line-height:1.35}
+.banner.market{background-image:linear-gradient(90deg,#22293a 5%,#22293acc 46%,transparent 80%),var(--market)}
+.tools button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px}
+.tools .description{flex-basis:100%;margin:2px 0;font-size:14px}
+.land{height:clamp(265px,calc(100dvh - 378px - env(safe-area-inset-bottom)),650px);border:1px solid #ffffff22;isolation:isolate}
+.zoom{top:auto;bottom:10px}.zoom button{background:#141b25da}
+canvas{display:block}
+.resources img,.tools img,nav img,.metric img{pointer-events:none}
+.metric img{width:32px;vertical-align:middle;border-radius:10px;background:#344359;margin-right:8px}
+.summary h2{background:linear-gradient(90deg,#22293a 20%,transparent),var(--return) right center/cover;padding:17px 0;border-radius:10px}
+.summary button{background:var(--ink);text-align:center;padding:11px;margin:12px 0 0}
+.stock{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;margin:9px 0}
+.stock progress{flex:1;min-width:30px}
+#info:not(.resources){color:#bacae1}
+article input,article select{color:#141b25}
+@media(min-width:650px){header{display:grid;grid-template-columns:1fr 1.65fr;align-items:center}header small{grid-column:1/-1}.banner{background-size:cover,auto 175%;background-repeat:no-repeat;text-align:left}}
+@media(max-width:385px){#info.resources span{font-size:11px;padding:4px 2px}#info.resources img{width:20px}.tools button{font-size:12px}}
+.land:has(+.tools>:nth-child(4)),.land:has(+.tools>.description){height:clamp(210px,calc(100dvh - 464px - env(safe-area-inset-bottom)),540px)}
+section>input[type=range]{accent-color:var(--accent);height:24px;padding:0}
+main{padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+nav{bottom:0}
+@media(min-width:650px){.land{height:clamp(265px,calc(100dvh - 314px),660px)}}
 </style>
-<main><header><small>РСХБ PLAY · ТЕСТ</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><nav></nav>
+<body class="farm-art"><main><header><small>РСХБ PLAY</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><nav></nav>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const app=window.Telegram?.WebApp, info=document.querySelector('#info'), panel=document.querySelector('section')
+const demo=!!document.querySelector('meta[name="local-demo"]')
+const demoQuery=demo&&new URLSearchParams(location.search).get('demo')==='2'?'?demo=2':''
+if(demo)document.querySelector('header small').textContent+=' · ДЕМО '+(demoQuery?'2':'1')
 app?.ready()
 async function api(name,input={}){
- const r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':app.initData},body:JSON.stringify(input)})
+ const r=await fetch('/api/'+name+demoQuery,{method:'POST',headers:{'Content-Type':'application/json',...(demo?{}:{'X-Telegram-Init-Data':app.initData})},body:JSON.stringify(input)})
  if(!r.ok) throw Error((await r.json()).error)
  return r.json()
 }
@@ -58,10 +102,11 @@ function line(text,action){
  panel.append(el)
 }
 const heading=document.querySelector('h1')
-let timer,screen=0,observer,camera={x:0,y:0,z:1}
+let timer,screen=0,observer,camera={x:0,y:0,z:1.35}
 function reset(title){
  observer?.disconnect()
  clearInterval(timer)
+ info.className=''
  heading.textContent=title
  panel.replaceChildren()
  return ++screen
@@ -118,7 +163,7 @@ async function teamPage(action='team',input={}){
     panel.append(field)
     line('Пригласить в Telegram',()=>{
      const url='https://t.me/share/url?url='+encodeURIComponent(team.link)+'&text='+encodeURIComponent('Вступай в команду «'+team.name+'»')
-     if(app.openTelegramLink)app.openTelegramLink(url)
+     if(app?.openTelegramLink)app.openTelegramLink(url)
      else window.open(url,'_blank','noopener')
     })
     line('Заменить ссылку',()=>{if(confirm('Старая ссылка перестанет работать. Заменить?'))teamPage('team/rotate')})
@@ -344,26 +389,67 @@ function nav(active){
  tabs.forEach((text,i)=>{
   const button=document.createElement('button')
   button.textContent=text
+  graphics.icon(button,'icons',['farm','market','tournaments','rank','profile'][i])
   if(i===active)button.className='active'
   button.onclick=()=>i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)
   bar.append(button)
  })
 }
+let reports,preview=()=>new Map()
+function rememberFarm(s){
+ if(!reports)return null
+ const key='farm-progress-v1.'+s.player.id
+ let previous
+ try { previous=JSON.parse(localStorage.getItem(key)) } catch {}
+ try { localStorage.setItem(key,JSON.stringify(reports.snapshot(s))) } catch {}
+ return reports.productionReport(previous,s)
+}
+function renderProduction(report){
+ const minutes=Math.floor(report.seconds/60)
+ const card=block('На ферме за '+minutes+' мин')
+ card.className='summary'
+ for(const [key,n] of Object.entries(report.delta)){
+  if(n)row(card,products[key],(n>0?'+':'')+n)
+ }
+ row(card,'Склад',report.used+' / '+report.capacity)
+ if(report.used===report.capacity)note(card,'Склад полон. Продай товары на рынке, чтобы освободить место.')
+ row(card,'Стоимость запасов',report.stockValue+' монет')
+ if(report.valueChange>0)note(card,'Прирост стоимости +'+report.valueChange+'. Монеты поступят после продажи.')
+ const close=document.createElement('button')
+ close.textContent='Скрыть отчёт'
+ close.onclick=()=>card.remove()
+ card.append(close)
+}
+function resources(s){
+ const f=s.farm
+ info.replaceChildren()
+ info.className='resources'
+ for(const [key,value] of Object.entries({coins:f.coins,level:f.buildings.find(b=>b.kind==='office').level+' ур.',xp:f.xp+' XP',rp:s.player.points+' RP'})){
+  const item=document.createElement('span')
+  item.textContent=value
+  item.title={coins:'Монеты',level:'Уровень офиса',xp:'Опыт',rp:'Личные очки рейтинга'}[key]
+  graphics.icon(item,'items',key)
+  info.append(item)
+ }
+}
 async function show(name='state',input={},tab=0){
  const ticket=reset(tabs[tab])
- if(!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
+ if(!demo&&!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
  line('Обновляем ферму…')
  try{
   const s=await api(tab===4?'stats':name,input)
   if(ticket!==screen)return
   panel.replaceChildren()
   const f=s.farm, version=f.version
-  info.textContent=f.coins+' монет · '+f.xp+' XP · '+s.player.points+' RP'
+  resources(s)
   if(!s.player.universityId){
    line('Выбери вуз. После подтверждения изменить выбор нельзя.')
-   for(const u of s.universities)line(u.name,()=>show('profile',{universityId:u.id}))
+   for(const u of s.universities)line(u.name,()=>{
+    if(confirm('Выступать за «'+u.name+'»? После подтверждения изменить вуз нельзя.'))show('profile',{universityId:u.id})
+   })
    return
   }
+  const report=rememberFarm(s)
   if(invite){const code=invite;invite=null;return teamPage("team",{code})}
   nav(tab)
   const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
@@ -371,12 +457,15 @@ async function show(name='state',input={},tab=0){
    renderProfile(s)
   }else if(tab===1){
    line('Склад '+used+' / '+f.capacity)
+   panel.lastChild.className='banner market'
    for(const [product,quantity] of Object.entries(f.inventory)){
     const price=s.market.prices[product]
     line(products[product]+' · '+quantity+' шт. по '+price)
+    panel.lastChild.className='metric'
+    graphics.icon(panel.lastChild,'items',product)
     if(quantity){
      const count=document.createElement('input')
-     count.type='range';count.min=1;count.max=quantity;count.value=quantity
+     count.setAttribute('aria-label','Количество · '+products[product]);count.type='range';count.min=1;count.max=quantity;count.value=quantity
      count.style.width='100%';panel.append(count)
      line('',()=>show('market/sell',{version,product,quantity:Number(count.value),period:s.market.period},1))
      const button=panel.lastChild
@@ -387,14 +476,17 @@ async function show(name='state',input={},tab=0){
   }else{
    line(s.quiz?s.quiz.title+' · '+({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]+' →':'Расписание турниров →',()=>tournament())
    panel.lastChild.className='banner'
-   farmMap(s)
-   line('Склад '+used+'/'+f.capacity+' · Земля '+f.landSize+'×'+f.landSize)
+   if(report && report.seconds>=60)renderProduction(report)
+   farmMap(s,ticket)
   }
  }catch(e){
   if(ticket!==screen)return
   panel.replaceChildren()
-  line(e.message==='UNAUTHORIZED'?'Открой приложение заново через Telegram.':'Обнови ферму, чтобы проверить результат действия.')
-  line('Загрузить ферму',()=>show())
+  line(({UNAUTHORIZED:'Открой приложение заново через Telegram.',STALE_MARKET:'Период рынка сменился. Проверь цену и подтверди продажу заново.',STALE_VERSION:'Ферма изменилась. Обнови данные и проверь результат.',OCCUPIED:'Место уже занято.',NO_FUNDS:'Не хватает монет.',OUTSIDE_LAND:'Выбери место внутри владений.'})[e.message]||'Обнови ферму, чтобы проверить результат действия.')
+  line(tab===1?'Обновить рынок':'Загрузить ферму',()=>show('state',{},tab))
  }
 }
-</script><script src="/map.js"></script><script>show()</script></html>
+</script><script src="/map.js"></script><script type="module">
+await Promise.all([graphics.ready,import('/production.js').then(m=>preview=m.productionPauses).catch(()=>{}),import('/offline.js').then(m=>reports=m).catch(()=>{})])
+show()
+</script></body></html>

@@ -1,8 +1,6 @@
 import {object,placeError,decor} from '../tgcloud/lib/map.js'
-// Temporary pure rules for the Mac integration. No Telegram or SQL dependencies.
+import {productionCycle,recipes} from './production.js'
 export const prices = {field:100,dairy:500,mill:250,cheese_factory:400,...decor}
-const recipes = {mill:['wheat','flour',5], cheese_factory:['milk','cheese',3]}
-const output = [0,10,18,30,48,75]
 export function upgradeCost({kind,level}) {
   if(Object.hasOwn(decor,kind)||level>=5) return null
   return kind==='field' ? [0,150,350,800,1800][level] :
@@ -11,30 +9,10 @@ export function upgradeCost({kind,level}) {
 export function advance(f,now) {
   const count=Math.floor((now-f.lastCycleAt)/f.cycleSeconds)
   if(count<=0) return
-  const inv=f.inventory
-  const active=f.buildings.filter(b=>b.enabled).sort((a,b)=>a.id-b.id)
+  const cycle=productionCycle(f)
   f.lastCycleAt+=count*f.cycleSeconds
   for(let i=0;i<count;i++){
-    let changed=false
-    for(const b of active){
-      const recipe=recipes[b.kind]
-      if(!recipe) continue
-      const [input,product,limit]=recipe
-      const n=Math.min(Math.floor(inv[input]/2),limit*b.level)
-      inv[input]-=2*n
-      inv[product]+=n
-      if(n) changed=true
-    }
-    let space=f.capacity-Object.values(inv).reduce((a,b)=>a+b,0)
-    for(const b of active){
-      const wheat=b.kind==='field'
-      if(!wheat && b.kind!=='dairy') continue
-      const n=Math.min(space,wheat?output[b.level]:6*b.level)
-      inv[wheat?'wheat':'milk']+=n
-      space-=n
-      if(n) changed=true
-    }
-    if(!changed) break
+    if(!cycle(f.inventory)) break
   }
 }
 

@@ -7,6 +7,12 @@ import {loadState,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
 export const routes=['/api/cases/try','/api/cases','/api/cases/submit','/api/team','/api/team/create','/api/team/join','/api/team/rotate','/api/team/leave','/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
+// An empty quiz schedule is a successful JSON null response.
+export function responseStatus(result) {
+  const error = result?.error
+  return error?.startsWith('STALE_') ? 409 : error ? 400 : 200
+}
+
 export async function handle(db,id,now,path,input){
   if(path.startsWith('/api/team')||path.startsWith('/api/cases'))return competition(db.sql,id,now,path,input)
   const current=db.sql ? quiz(db.sql,id,now,path==='/api/ratings'?'/api/leaderboard':path,input) : null

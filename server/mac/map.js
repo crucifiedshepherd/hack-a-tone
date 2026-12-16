@@ -1,14 +1,66 @@
-function farmMap(s){
+function farmMap(s,ticket){
  const f=s.farm, version=f.version
  const box=document.createElement('div')
- box.className='land'
- box.innerHTML='<canvas aria-label="Карта фермы"></canvas><div class="zoom"><button>+</button><button>−</button><button>◎</button></div>'
+ box.className='land landscape'
+ box.innerHTML='<canvas aria-label="Карта фермы"></canvas><div class="zoom"><button aria-label="Приблизить">+</button><button aria-label="Отдалить">−</button><button aria-label="К центру">◎</button></div>'
  panel.append(box)
  const canvas=box.querySelector('canvas'), c=canvas.getContext('2d')
  const menu=document.createElement('div')
  menu.className='tools'
  panel.append(menu)
- let proposal=null
+ const stock=document.createElement('div')
+ stock.className='stock'
+ const bar=document.createElement('progress')
+ bar.max=f.capacity
+ bar.setAttribute('aria-label','Заполнение склада')
+ const amount=document.createElement('span'), status=document.createElement('span')
+ stock.append(amount,bar,status)
+ panel.append(stock)
+ const output={field:'wheat',mill:'flour',dairy:'milk',cheese_factory:'cheese'}
+ let proposal=null, syncing=false, selected=null, retry=0
+ let clock=performance.now()
+ const elapsed=()=>s.serverTime-f.lastCycleAt+(performance.now()-clock)/1000
+ const ordered=[...f.buildings].sort((a,b)=>a.id-b.id)
+ // Indicate pauses using the same processing priority as the server. No local credits.
+ let pauses
+ function updateStock(){
+  bar.value=Object.values(f.inventory).reduce((a,b)=>a+b,0)
+  amount.textContent='Склад '+bar.value+'/'+f.capacity
+  pauses=preview(f)
+  canvas.setAttribute('aria-label',['Карта фермы',...ordered.filter(b=>output[b.kind]).map(title)].join('. '))
+ }
+ function title(b){
+  return labels[b.kind]+(b.width>1?' · ур. '+b.level:'')+(pauses.has(b.id)?' · '+pauses.get(b.id):'')
+ }
+ async function tick(){
+  if(ticket!==screen||document.hidden||syncing)return
+  const left=Math.max(0,Math.ceil(f.cycleSeconds-elapsed()))
+  status.textContent=left?'Цикл · '+left+' с':'Обновление…'
+  if(performance.now()<retry){status.textContent='Нет связи';return}
+  if(left){draw();return}
+  syncing=true
+  try{
+   const next=await api('state')
+   if(ticket!==screen)return
+   if(next.farm.version!==version){show();return}
+   const report=rememberFarm(next)
+   if(report && report.seconds>=2*f.cycleSeconds && !proposal && !panel.querySelector('.summary')){
+    renderProduction(report)
+    box.before(panel.lastChild)
+   }
+   Object.assign(f,next.farm)
+   s.serverTime=next.serverTime
+   clock=performance.now()
+   resources(next)
+   updateStock()
+   if(selected)select(selected)
+   status.textContent='Цикл · '+(f.cycleSeconds-(s.serverTime-f.lastCycleAt))+' с'
+   draw()
+  }catch{
+   retry=performance.now()+5000
+   status.textContent='Нет связи'
+  }finally{syncing=false}
+ }
  const min=(40-f.landSize)/2
  const iso=(x,y)=>[(x-y)*16,(x+y-40)*8]
  const center=b=>iso(b.x+b.width/2,b.y+b.height/2)
@@ -32,7 +84,38 @@ function farmMap(s){
   c.fillStyle='#885c3d';c.fillRect(x-2,y-14,4,14)
   oval(x,y-17,11,13,'#287650');oval(x-3,y-21,9,10,'#51a34c');oval(x-5,y-25,5,5,'#9bce51')
  }
+ function redraw(){if(ticket===screen && box.isConnected)draw()}
+ function picture(src,x,y,size){
+  const img=graphics.image(src,redraw)
+  if(!img)return false
+  c.drawImage(img,x-size/2,y-size*255/384,size,size)
+  return true
+ }
  function paint(b){
+  const [x,y]=center(b)
+  const size=b.width===1?(b.kind==='tree'?70:40):b.width*40
+  if(!picture(graphics.sprite(b),x,y,size))fallback(b)
+ }
+ function badge(b){
+  const product=output[b.kind]
+  if(!product)return
+  const [x,y]=center(b)
+  const scale=1/camera.z
+  const pause=pauses.has(b.id)
+  c.save()
+  c.translate(x,y-b.width*19-10*scale)
+  c.scale(scale,scale)
+  c.fillStyle='#344359';c.beginPath();c.roundRect(-14,-14,28,30,9);c.fill()
+  if(pause){
+   c.fillStyle='#fffbe9';c.fillRect(-6,-6,4,13);c.fillRect(2,-6,4,13)
+  }else{
+   const img=graphics.image(graphics.path('items',product),redraw)
+   if(img)c.drawImage(img,-11,-12,22,22)
+   c.fillStyle='#89e159';c.fillRect(-10,10,20*Math.min(1,Math.max(0,elapsed()/f.cycleSeconds)),3)
+  }
+  c.restore()
+ }
+ function fallback(b){
   const [x,y]=center(b), k=b.kind
   c.save();c.translate(x,y)
   if(k==='tree')tree(0,0)
@@ -69,15 +152,29 @@ function farmMap(s){
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   const d=Math.min(devicePixelRatio,2)
-  canvas.width=w*d;canvas.height=h*d
+  if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){
+   canvas.width=w*d;canvas.height=h*d
+  }
+  c.resetTransform()
+  c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(d*camera.z,0,0,d*camera.z,d*(w/2+camera.x),d*(h/2+camera.y))
-  tile(0,0,40,'#8bc65f')
-  tile(min,min,f.landSize,'#ebd992')
-  tile(min+.12,min+.12,f.landSize-.24,'#b3dc71')
-  for(let i=1;i<500;i++){
-   const x=(i*17.363)%40,y=(i*i*3.71)%40,[u,v]=iso(x,y)
-   if((x<min-2||x>42-min||y<min-2||y>42-min)&&i%3===0)tree(u,v)
-   else oval(u,v,2,1,i%3?'#689b493e':'#f9ffb775')
+  const bg=graphics.image(graphics.path('scenes','valley'),redraw)
+  if(bg){
+   c.save()
+   c.setTransform(d,0,0,d,0,0)
+   const scale=Math.max(w/bg.width,h/bg.height)
+   c.drawImage(bg,(w-bg.width*scale)/2,(h-bg.height*scale)*.73,bg.width*scale,bg.height*scale)
+   c.restore()
+  }else tile(0,0,40,'#8bc65f')
+  if(!proposal){
+   c.save()
+   c.lineWidth=2;c.strokeStyle='#fff8c4ba';c.setLineDash([6,5])
+   tile(min,min,f.landSize,'#b3dc7112')
+   c.stroke();c.restore()
+   for(const [key,x,y,size] of [['tractor',12,20,82],['hay',12,22,50],['cow',22,27,64],['bush',24,28,55],['sunflowers',25,20,54]]){
+    const outside=f.buildings.every(b=>x<b.x-1||x>b.x+b.width+1||y<b.y-1||y>b.y+b.height+1)
+    if(outside)picture(graphics.path('decor',key),...iso(x,y),size)
+   }
   }
   if(proposal){
    for(let x=min;x<40-min;x++)for(let y=min;y<40-min;y++)tile(x,y,.94,'#ffffff2b')
@@ -85,14 +182,16 @@ function farmMap(s){
   }
   for(const b of [...f.buildings].sort((a,b)=>center(a)[1]-center(b)[1]))if(b.id!==proposal?.id)paint(b)
   if(proposal){c.globalAlpha=.6;paint(proposal);c.globalAlpha=1}
+  else for(const b of f.buildings)badge(b)
  }
- function btn(title,fn,disabled=false){
+ function btn(title,fn,disabled=false,icon){
   const el=document.createElement('button')
   el.textContent=title;el.onclick=fn;el.disabled=disabled;menu.append(el)
+  if(icon)graphics.icon(el,'icons',icon)
  }
  function home(){
-  proposal=null;menu.replaceChildren()
-  btn('Построить',()=>catalog(false));btn('Декор',()=>catalog(true))
+  proposal=null;selected=null;menu.replaceChildren()
+  btn('Построить',()=>catalog(false),false,'build');btn('Декор',()=>catalog(true),false,'farm')
   btn('Обновить',()=>show());draw()
  }
  function catalog(decor){
@@ -104,18 +203,35 @@ function farmMap(s){
   btn('Назад',home)
  }
  function place(b){
-  proposal={...b}
-  if(!b.id)locate(canvas.clientWidth/2,canvas.clientHeight/2)
+  selected=null
+  proposal={level:1,...b}
+  if(!b.id){
+   locate(canvas.clientWidth/2,canvas.clientHeight/2)
+   // Prefer a free, visible position near the camera centre.
+   const [cx,cy]=world(canvas.clientWidth/2,canvas.clientHeight/2)
+   let distance=Infinity
+   for(let x=min;x<=40-min-b.width;x++)for(let y=min;y<=40-min-b.height;y++){
+    const choice={...proposal,x,y}
+    const d=Math.hypot(x+b.width/2-cx,y+b.height/2-cy)
+    if(d<distance&&!validate(choice)){proposal=choice;distance=d}
+   }
+  }
   confirmPlace()
  }
  function confirmPlace(){
   const b=proposal, reason=validate(b)
-  menu.replaceChildren()
+  const desc=document.createElement('p')
+  desc.className='description';desc.textContent=title(b)+' · '+b.width+'×'+b.height+' · Выбери место на карте'
+  menu.replaceChildren(desc)
   btn(reason||(b.id?'Перенести':'Купить за '+s.buildPrices[b.kind]),()=>show(b.id?'farm/move':'farm/build',{version,id:b.id,x:b.x,y:b.y,kind:b.kind}),!!reason)
   btn('Отмена',home);draw()
  }
  function select(b){
   menu.replaceChildren()
+  selected=b
+  const desc=document.createElement('p')
+  desc.className='description';desc.textContent=title(b)
+  menu.append(desc)
   const cost=s.upgradePrices[b.id]
   if(cost!=null)btn(labels[b.kind]+' ↑ '+cost,()=>show('farm/upgrade',{version,id:b.id}),cost>f.coins)
   btn('Переместить',()=>place(b))
@@ -168,15 +284,29 @@ function farmMap(s){
   if(proposal){locate(e.offsetX,e.offsetY);confirmPlace();return}
   const [x,y]=world(e.offsetX,e.offsetY)
   const hit=f.buildings.find(b=>x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height)
-  if(hit)select(hit)
-  else if(x<min||y<min||x>=40-min||y>=40-min){
+  if(hit)return select(hit)
+  {
+   const pointer=f.buildings.find(b=>{
+    const [x,y]=center(b)
+    const dx=e.offsetX-canvas.clientWidth/2-camera.x-x*camera.z
+    const dy=e.offsetY-canvas.clientHeight/2-camera.y-y*camera.z
+    return (output[b.kind] && Math.abs(dx)<16 && Math.abs(dy+b.width*19*camera.z+10)<16) ||
+      (Math.abs(dx)<b.width*11*camera.z && dy<0 && dy>-b.width*18*camera.z)
+   })
+   if(pointer)return select(pointer)
+  }
+  if(x<min||y<min||x>=40-min||y>=40-min){
+   selected=null
    menu.replaceChildren();btn(f.landSize===32?'Граница фермы':'Расширение через офис',home)
   }else home()
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.9:1.1)}
  const [plus,minus,reset]=box.querySelectorAll('button')
  plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2)
- reset.onclick=()=>{camera={x:0,y:0,z:1};draw()}
+ reset.onclick=()=>{camera={x:0,y:0,z:1.35};draw()}
  observer=new ResizeObserver(draw);observer.observe(canvas)
+ updateStock()
  home()
+ tick()
+ timer=setInterval(tick,1000)
 }
