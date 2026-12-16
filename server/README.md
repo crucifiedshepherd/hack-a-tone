@@ -25,10 +25,21 @@ const response = await fetch('http://127.0.0.1:8787/api/state', {
 
 ## Владу
 
-Стартовая структура — tgcloud/lib/profile.js, функция newFarm. Для игровых расчётов использовать чистые JS-модули в tgcloud/lib/game/ с расширением .js в импортах, без Node API и npm-зависимостей. Сейчас ферма хранится как JSON одной записью игрока. Производство, изменение рынка, контракты и квизы ещё не подключены. Согласовать запись изменений с проверкой версии перед подключением игровых действий.
+Стартовая структура — tgcloud/lib/profile.js, функция newFarm. Для игровых расчётов использовать чистые JS-модули в tgcloud/lib/game/ с расширением .js в импортах, без Node API и npm-зависимостей. Сейчас ферма хранится как JSON одной записью игрока. На Mac работает базовое производство. Изменение цен, контракты и квизы пока не подключены. Согласовать запись изменений с проверкой версии перед подключением игровых действий.
 
 ## Резервный вариант Telegram Serverless, пока недоступен
 
 Из server/ выполнить npx tgcloud login. Ввести локально CLI Access token из BotFather → бот → Serverless → CLI Access. Секреты в Git не добавлять. Для нового пустого проекта проверить npx tgcloud status, затем npx tgcloud push и npx tgcloud migrate после проверки плана создания players. Если у бота уже есть модули, сначала сверить удалённые изменения. Проверить state из Mini App дважды. До появления сборки клиента размещение фронтенда и URL Main Mini App не настроены.
 
 [Документация Telegram Serverless](https://core.telegram.org/bots/serverless/)
+
+## Первый игровой цикл на Mac и в dev
+
+POST /api/state и /api/profile возвращают также universities, buildPrices (по kind), upgradePrices (по slot). Отдельно запрашивать вузы необязательно. Действия возвращают обновлённое состояние. Для всех действий передавать актуальный farm.version в поле version. При HTTP 409 запросить state заново. Не повторять действия автоматически.
+
+- /api/farm/build — slot и kind (field, mill, dairy, cheese_factory).
+- /api/farm/upgrade — slot.
+- /api/farm/toggle — slot переработчика и enabled (boolean).
+- /api/market/sell — product, quantity, period из market.period.
+
+Расчёт выполняется при обращении к серверу. Обновлять экран вручную или при возврате. Временные чистые функции в mac/farm.js можно заменить модулем Влада через mac/actions.js. Цены пока постоянные. RP, контракты и квизы не подключены.

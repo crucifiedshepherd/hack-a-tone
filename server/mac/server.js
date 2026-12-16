@@ -1,8 +1,9 @@
+import {handle,routes} from '../mac/actions.js'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import {identity} from './auth.js'
-import {loadState, universities} from '../tgcloud/lib/profile.js'
+import {universities} from '../tgcloud/lib/profile.js'
 
 const botId = '9254790419'
 const page = readFileSync(new URL('./index.html',import.meta.url))
@@ -23,7 +24,7 @@ createServer(async(req,res)=>{
     res.writeHead(status,{'Content-Type':'application/json'})
     res.end(JSON.stringify(data))
   }
-  if(req.method!=='POST'||!['/api/state','/api/profile','/api/universities'].includes(req.url))
+  if(req.method!=='POST'||!routes.includes(req.url))
     return reply(404,{error:'NOT_FOUND'})
   const now=Math.floor(Date.now()/1000)
   const id=identity(req.headers['x-telegram-init-data'],botId,now)
@@ -36,9 +37,8 @@ createServer(async(req,res)=>{
       body+=part
       if(body.length>4096) return reply(413,{error:'TOO_LARGE'})
     }
-    const choice=req.url==='/api/profile' ? (JSON.parse(body||'{}')?.universityId??null) : undefined
-    const state=await loadState(db,{initData:{user:{id}}},now,choice)
-    reply(state.error ? 400 : 200,state)
+    const state=await handle(db,id,now,req.url,JSON.parse(body||'{}'))
+    reply(state.error?.startsWith('STALE_') ? 409 : state.error ? 400 : 200,state)
   } catch (e) {
     reply(e instanceof SyntaxError ? 400 : 500,{error:'REQUEST_FAILED'})
   }

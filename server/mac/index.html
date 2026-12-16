@@ -2,9 +2,16 @@
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>РСХБ Play · Ферма</title>
 <style>
-body{background:#eef4e6;color:#123e31;font:17px system-ui;margin:0}main{max-width:440px;margin:auto;padding:36px 22px}
+body{background:#eef4e6;color:#123e31;font:17px system-ui;margin:0}main{max-width:440px;margin:auto;padding:16px}
 header{background:#124d3b;color:white;padding:25px;border-radius:26px}small{color:#d5ee92;letter-spacing:2px}
 h1{margin:28px 0 0;font-size:34px}p{line-height:1.55}button{display:block;width:100%;margin:12px 0;border:none;text-align:left;background:white;color:#124d3b;border-radius:16px;padding:18px;font:600 17px system-ui}button:active{background:#dbef98}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.grid button{margin:0;text-align:center;padding:11px 2px;font-size:13px;white-space:pre-line;background:#fff;line-height:1.55}
+.grid button::first-line{font-size:27px}
+.grid button:disabled{background:#e2e8dc;color:#819380}
+button:disabled{opacity:.62}
+h1{margin-top:12px;font-size:28px}header p{margin-bottom:0}
 </style>
 <main><header><small>РСХБ PLAY · ТЕСТ</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -13,7 +20,7 @@ const app=window.Telegram?.WebApp, info=document.querySelector('#info'), panel=d
 app?.ready()
 async function api(name,input={}){
  const r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':app.initData},body:JSON.stringify(input)})
- if(!r.ok) throw Error()
+ if(!r.ok) throw Error((await r.json()).error)
  return r.json()
 }
 function line(text,action){
@@ -22,22 +29,65 @@ function line(text,action){
  if(action)el.onclick=action
  panel.append(el)
 }
-async function show(choice){
+const labels={office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
+const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
+async function show(name='state',input={}){
  panel.replaceChildren()
  if(!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
+ line('Обновляем ферму…')
  try{
- const s=await (choice?api('profile',{universityId:choice}):api('state'))
- const list=await api('universities')
- info.textContent=s.player.nickname+' · '+s.farm.coins+' монет · '+s.player.points+' RP'
+ const s=await api(name,input)
+ panel.replaceChildren()
+ const f=s.farm, version=f.version
+ info.textContent=s.player.nickname+' · '+f.coins+' монет · '+f.xp+' XP · '+s.player.points+' RP'
  if(!s.player.universityId){
  line('Выбери вуз. После подтверждения изменить выбор нельзя.')
- for(const u of list)line(u.name,()=>{if(confirm('Сохранить выбор «'+u.name+'»?'))show(u.id)})
- }else{
- line(list.find(u=>u.id===s.player.universityId)?.name)
- line('Ферма сохранена. Открыто участков: '+s.farm.openSlots.length+' из 9.')
- for(const b of s.farm.buildings)line(({office:'Офис',field:'Поле',warehouse:'Склад'}[b.kind]||b.kind)+' · уровень '+b.level)
+ for(const u of s.universities)line(u.name,()=>show('profile',{universityId:u.id}))
+ return
  }
- }catch{info.textContent='Не удалось загрузить ферму. Закрой приложение и открой его заново через Telegram.'}
+ const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
+ line(s.universities.find(u=>u.id===s.player.universityId)?.name+' · Склад '+used+' / '+f.capacity)
+ const grid=document.createElement('div')
+ grid.className='grid'
+ panel.append(grid)
+ const menu=document.createElement('div')
+ panel.append(menu)
+ function option(text,action,disabled=false){
+  const btn=document.createElement('button')
+  btn.textContent=text
+  btn.onclick=action
+  btn.disabled=disabled
+  menu.append(btn)
+ }
+ for(let slot=0;slot<9;slot++){
+  const b=f.buildings.find(x=>x.slot===slot)
+  const cell=document.createElement('button')
+  cell.disabled=!f.openSlots.includes(slot)
+  cell.textContent=b?labels[b.kind].replace(' ','\n')+' · '+b.level:cell.disabled?'🔒\nЗакрыто':'＋\nПостроить'
+  cell.onclick=()=>{
+   menu.replaceChildren()
+   if(!b){
+    for(const [kind,cost] of Object.entries(s.buildPrices))
+     option(labels[kind]+' · '+cost+' монет',()=>show('farm/build',{version,slot,kind}),cost>f.coins)
+   }else{
+    const cost=s.upgradePrices[slot]
+    option(labels[b.kind]+(cost?' · Улучшить за '+cost:' · Максимум'),()=>show('farm/upgrade',{version,slot}),!cost||cost>f.coins)
+    if(['mill','cheese_factory'].includes(b.kind))
+     option(b.enabled?'Остановить переработку':'Включить переработку',()=>show('farm/toggle',{version,slot,enabled:!b.enabled}))
+   }
+  }
+  grid.append(cell)
+ }
+ line('Выбери участок для стройки или улучшения. Цикл производства — 1 минута.')
+ for(const [product,quantity] of Object.entries(f.inventory)){
+  if(quantity)line(products[product]+' × '+quantity+' · Продать за '+quantity*s.market.prices[product],()=>show('market/sell',{version,product,quantity,period:s.market.period}))
+ }
+ line('Обновить запасы',()=>show())
+ }catch(e){
+  panel.replaceChildren()
+  line(e.message==='UNAUTHORIZED'?'Открой приложение заново через Telegram.':'Обнови ферму, чтобы проверить результат действия.')
+  line('Загрузить ферму',()=>show())
+ }
 }
 show()
 </script></html>
