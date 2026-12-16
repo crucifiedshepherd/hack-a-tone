@@ -1,5 +1,5 @@
 // Run from server/: node dev/balance.js [--json]
-import { DatabaseSync } from 'node:sqlite'
+import { gameMemory } from './game-memory.js'
 import { pathToFileURL } from 'node:url'
 import { handle } from '../mac/actions.js'
 import { act, advance, prices, upgradeCost } from '../mac/farm.js'
@@ -50,14 +50,8 @@ export async function simulate(plan, interval) {
   if (!Object.hasOwn(plans, plan) || !Number.isInteger(interval) || interval < 1) {
     throw Error('Invalid plan or interval')
   }
-  const sql = new DatabaseSync(':memory:')
+  const db = gameMemory()
   try {
-    sql.exec(`CREATE TABLE players(id INTEGER PRIMARY KEY, telegram_id INTEGER UNIQUE,
-      university_id INTEGER, farm TEXT, points INTEGER DEFAULT 0)`)
-    const db = {
-      get: (query, params) => sql.prepare(query).get(params),
-      run: (query, params) => sql.prepare(query).run(params)
-    }
     let state, minute = 0, sales = 0
     const purchases = []
     const pending = [...plans[plan]]
@@ -112,7 +106,7 @@ export async function simulate(plan, interval) {
     }
     return { plan, interval, snapshots, sales, fullAfter, purchases, pending, market: state.market.prices }
   } finally {
-    sql.close()
+    db.sql.close()
   }
 }
 
