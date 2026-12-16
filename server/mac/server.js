@@ -1,45 +1,5 @@
-import {prepareQuiz} from '../mac/quiz.js'
-import {handle,routes,responseStatus} from '../mac/actions.js'
-import {createServer} from 'node:http'
-import {gameFiles} from './public.js'
-import {DatabaseSync} from 'node:sqlite'
-import {identity} from './auth.js'
-import {universities} from '../tgcloud/lib/profile.js'
+import {gameServer} from './game-http.js'
 
-const botId = '9254790419'
-const serve=gameFiles()
-const sql = new DatabaseSync(new URL('../players.sqlite',import.meta.url))
-sql.exec('CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY AUTOINCREMENT, telegram_id INTEGER UNIQUE NOT NULL, university_id INTEGER, farm TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0)')
-prepareQuiz(sql)
-const db = {
-  sql,
-  get:(query,args)=>sql.prepare(query).get(args),
-  run:(query,args)=>sql.prepare(query).run(args)
-}
-createServer(async(req,res)=>{
-  res.setHeader('Cache-Control','no-store')
-  res.setHeader('X-Content-Type-Options','nosniff')
-  if(req.method==='GET') return serve(req,res)
-  const reply=(status,data)=>{
-    res.writeHead(status,{'Content-Type':'application/json'})
-    res.end(JSON.stringify(data))
-  }
-  if(req.method!=='POST'||!routes.includes(req.url))
-    return reply(404,{error:'NOT_FOUND'})
-  const now=Math.floor(Date.now()/1000)
-  const id=identity(req.headers['x-telegram-init-data'],botId,now)
-  if(!id) return reply(401,{error:'UNAUTHORIZED'})
-  if(req.url==='/api/universities') return reply(200,universities)
-  try {
-    let body=''
-    req.setEncoding('utf8')
-    for await(const part of req){
-      body+=part
-      if(body.length>4096) return reply(413,{error:'TOO_LARGE'})
-    }
-    const state=await handle(db,id,Math.floor(Date.now()/1000),req.url,JSON.parse(body||'{}'))
-    reply(responseStatus(state),state)
-  } catch (e) {
-    reply(e instanceof SyntaxError ? 400 : 500,{error:'REQUEST_FAILED'})
-  }
-}).listen(38764,'127.0.0.1',()=>console.log('Mini App on 127.0.0.1:38764'))
+const file = new URL('../players.sqlite', import.meta.url)
+gameServer({file, botId: '9254790419'})
+  .listen(38764, '127.0.0.1', () => console.log('Mini App on 127.0.0.1:38764'))
