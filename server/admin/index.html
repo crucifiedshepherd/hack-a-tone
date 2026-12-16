@@ -7,7 +7,7 @@ header{background:#103f36;color:white}header div,main{max-width:1180px;margin:au
 header div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header b{font-size:20px;letter-spacing:-.7px}header span{color:#c6e19a}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1.3px}h2{font-size:19px;margin-bottom:12px}
-main>.row{margin:12px 0 24px}button,input,select{font:inherit;border:1px solid #d5dfd9;padding:10px 14px;border-radius:10px;background:white;color:inherit}
+main>.row{margin:12px 0 24px}button,textarea,input,select{font:inherit;border:1px solid #d5dfd9;padding:10px 14px;border-radius:10px;background:white;color:inherit}
 button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.95)}button:disabled{opacity:.5}
 .primary{background:#126046;color:white;border-color:transparent}.accent{background:#c9ef79;border:0}
 article,fieldset{background:white;border:1px solid #e1e7df;border-radius:18px;padding:22px;margin-bottom:18px;min-width:0}
@@ -19,7 +19,7 @@ small,.muted,label{font-size:13px;color:#577168}small{display:block;margin:4px 0
 .tag{display:inline-block;background:#e6f4ce;color:#285d36;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:650}
 table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:10px 3px;border-bottom:1px solid #edf1ed}
 th{font-weight:550;color:#587168}td:last-child,th:last-child{text-align:right}
-input,select{display:block;width:100%;margin:5px 0 12px;color:#163f35}
+textarea,input,select{display:block;width:100%;margin:5px 0 12px;color:#163f35}
 fieldset .row label{flex:1;min-width:100px}legend{font-weight:700}
 #error{color:#a9351d;background:#fff0df;position:sticky;top:0;z-index:2;padding:12px}#error:empty{display:none}
 footer{position:sticky;bottom:0;background:#f4f6f2;padding:14px 0;border-top:1px solid #ccd8cf}
@@ -39,7 +39,7 @@ const university=id=>esc(data.universities.find(u=>u.id===id)?.name??'—')
 async function api(action,payload={}){
  const res=await fetch('/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})})
  const result=await res.json()
- if(result.error)throw Error(({BUSY:'Уже есть активный или запланированный квиз.',TIME:'Укажите будущее время по Москве в пределах года.',STALE:'Данные изменились. Вернитесь к списку и обновите его.',INVALID_FORM:'Проверьте поля и четыре разных ответа. Бонусы должны идти по убыванию.'})[result.error]||'Проверьте данные.')
+ if(result.error)throw Error(({INVALID_CASE:'Проверьте длительность, баллы, разные названия и уникальные пары чисел в тестах.',BUSY:'Уже есть активный или запланированный квиз.',TIME:'Укажите будущее время по Москве в пределах года.',STALE:'Данные изменились. Вернитесь к списку и обновите его.',INVALID_FORM:'Проверьте поля и четыре разных ответа. Бонусы должны идти по убыванию.'})[result.error]||'Проверьте данные.')
  return result
 }
 function home(){
@@ -50,9 +50,9 @@ function home(){
   return '<div class="item"><span class="tag">'+status+'</span><h3>'+esc(r.config.title)+'</h3><small>'+date(r.starts)+' МСК · '+r.rows.length+' участн. · '+r.completed+' завершили</small>'+
   btn('Результаты','results:'+r.id)+' '+btn('Создать копию','copy:'+r.id)+' '+(r.starts>data.now?btn('Вернуть в черновики','cancel:'+r.id):'')+'</div>'
  }).join('')
- view.innerHTML='<div class="row"><h1>Обзор турниров</h1><div>'+btn('Обновить','home')+' '+btn('+ Создать квиз','new','primary')+'</div></div>'+
+ view.innerHTML='<div class="row"><h1>Обзор турниров</h1><div>'+btn('Обновить','home')+' '+btn('+ Создать кейс','newCase')+' '+btn('+ Создать квиз','new','primary')+'</div></div>'+
  cards([['Игроков всего',players],['Активны за 24 часа',active],['Участвовали в квизах',participants],['Доля участников',percent(participants,players)]])+
- '<div class="cols"><div><article><h2>Турниры</h2>'+(rounds||'<p class="muted">Пока нет турниров. Начните с шаблона «Экономика фермы».</p>')+'</article><article><h2>Черновики</h2>'+
+ '<div class="cols"><div>'+casesList()+'<article><h2>Личные квизы</h2>'+(rounds||'<p class="muted">Пока нет турниров. Начните с шаблона «Основы IT».</p>')+'</article><article><h2>Черновики</h2>'+
  (data.drafts.map(d=>'<div class="item row"><b>'+esc(d.config.title)+'</b>'+btn('Редактировать','edit:'+d.id)+'</div>').join('')||'<p class="muted">Здесь появятся сохранённые квизы.</p>')+
  '</article></div><article><h2>Зачёт вузов</h2><table><tr><th>Место</th><th>Вуз</th><th>RP</th></tr>'+
  data.ranking.map(r=>'<tr><td>'+r.rank+'</td><td>'+esc(r.name)+'</td><td>'+r.points+'</td></tr>').join('')+
@@ -99,11 +99,47 @@ function collect(){
  draft.config={title:v('title'),seconds:+v('seconds'),participation:+v('participation'),perHit:+v('perHit'),bonuses:[0,1,2].map(n=>+v('bonus'+n)),
  questions:draft.config.questions.map((_,i)=>[v('q'+i),[0,1,2,3].map(n=>v('a'+i+n)),+v('c'+i),v('t'+i)])}
 }
+function caseEditor(){
+ const x=data.example
+ const area=(label,key,value)=>'<label>'+label+'<textarea name="'+key+'" required rows="5">'+esc(value)+'</textarea></label>'
+ const tests=rows=>rows.map(([x,y,n])=>[x,y,n+1].join(' ')).join('\n')
+ view.innerHTML='<div class="row"><h1>Новый кейс</h1>'+btn('Назад','home')+'</div><form><fieldset>'+
+ field('Название','title',x.title,'text','required maxlength=80')+
+ '<label>Формат<select name="mode"><option value="solo">Личный</option><option value="team">Командный · 2–5 человек</option></select></label>'+
+ area('Условие','description',x.description)+
+ '<div class="row">'+field('Длительность, мин','minutes',30,'number','min=1 max=1440 required')+field('Максимум RP','maxRP',150,'number','min=1 max=1000 required')+'</div></fieldset>'+
+ '<fieldset><legend>Классификация по двум числам</legend><div class="row">'+x.fields.map((v,i)=>field('Вход '+(i+1),'f'+i,v,'text','required maxlength=45')).join('')+
+ '</div><div class="row">'+x.labels.map((v,i)=>field('Класс '+(i+1),'l'+i,v,'text','required maxlength=45')).join('')+
+ '</div><p>Каждая строка — два целых входных значения и номер верного класса (1–3) через пробел. Не повторяйте пары.</p>'+
+ area('Примеры для участников','examples',tests(x.examples))+area('Скрытые тесты','hidden',tests(x.hidden))+
+ '<small>Одна сдача. RP = максимум × доля пройденных тестов, округление вниз. Квиз остаётся личным и проводится отдельно.</small></fieldset>'+
+ btn('Опубликовать кейс','publishCase','primary')+'</form>'
+ view.querySelector('form').onsubmit=e=>e.preventDefault()
+}
+function casesList(){
+ return '<article><h2>Кейс-турниры</h2>'+ (data.events.map(e=>'<div class="item"><span class="tag">'+(e.mode==='team'?'Командный':'Личный')+'</span><h3>'+esc(e.title)+'</h3><small>'+ (e.ends>data.now?'До ':'Завершён ')+date(e.ends)+' МСК</small>'+
+ (e.results.length?'<table><tr><th>Место</th><th>Участник</th><th>Тесты</th><th>RP</th></tr>'+e.results.map(r=>'<tr><td>'+r.rank+'</td><td>'+esc(r.name||'Игрок '+r.author)+'</td><td>'+r.plan.passed+' / '+r.plan.total+'</td><td>'+r.points+'</td></tr>').join('')+'</table>':'Пока нет решений')+'</div>').join('')||'Пока нет кейсов.')+'</article>'
+}
 async function run(action){
  if(busy)return
  busy=true;error.textContent=''
  try{
   const [key,index]=action.split(':'),id=Number(index)
+  if(key==='newCase'){caseEditor();return}
+  if(key==='publishCase'){
+   const form=view.querySelector('form')
+   if(!form.reportValidity())return
+   const v=k=>form.elements.namedItem(k).value.trim()
+   const tests=k=>v(k).split(/\n/).map(line=>{
+    const row=line.trim().split(/\s+/).map(Number)
+    if(row.length!==3)throw Error('Проверьте формат тестов')
+    row[2]--
+    return row
+   })
+   const task={description:v('description'),fields:[v('f0'),v('f1')],labels:[v('l0'),v('l1'),v('l2')],examples:tests('examples'),hidden:tests('hidden')}
+   if(!confirm('Открыть турнир прямо сейчас?'))return
+   await api('case',{title:v('title'),mode:v('mode'),maxRP:+v('maxRP'),minutes:+v('minutes'),task})
+  }
   if(key==='new'||key==='edit'||key==='copy'){
    draft=structuredClone(key==='edit'?data.drafts.find(x=>x.id===id):{config:key==='new'?data.template:data.rounds.find(x=>x.id===id).config})
    editor();scrollTo(0,0);return

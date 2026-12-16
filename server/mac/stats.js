@@ -1,4 +1,4 @@
-export const topics=['Производство','Управление запасами','Экономика','Управление рисками','Финансовая грамотность']
+export const topics=['Базы данных','Алгоритмы','Веб-технологии','Тестирование','Архитектура ПО','Производство','Управление запасами','Экономика','Управление рисками','Финансовая грамотность']
 
 // Only settled rounds can affect personal statistics. Never expose the answer key.
 export function statistics(sql,player){

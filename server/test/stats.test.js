@@ -32,6 +32,7 @@ test('stats isolate players, untagged questions, skips and live rounds',async t=
  for(const id of [11,22])await call(id,'profile',{universityId:1})
  const admin=(action,data={})=>organize(sql,0,{action,...data})
  const config=admin('overview').template
+ config.questions[0][3]=config.questions[1][3]='Алгоритмы'
  config.questions[2]=config.questions[2].slice(0,3)
  const {id}=admin('publish',admin('save',{config}))
  for(const [pos,choice] of [[0,1],[1,3],[2,2]])await call(11,'quiz/answer',{id,pos,choice},10+pos*20)
@@ -39,7 +40,7 @@ test('stats isolate players, untagged questions, skips and live rounds',async t=
  assert.equal(before.stats.accuracy,null)
  assert.equal(before.stats.history.length,0)
  const result=await call(11,'stats',{player:22},110)
- assert.deepEqual(result.stats.skills,[{topic:'Производство',answered:2,correct:1,score:50}])
+ assert.deepEqual(result.stats.skills,[{topic:'Алгоритмы',answered:2,correct:1,score:50}])
  assert.equal(result.stats.accuracy,67)
  assert.equal(result.stats.completed,0)
  assert.equal(result.stats.history[0].points,70)

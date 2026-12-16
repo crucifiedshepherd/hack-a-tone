@@ -1,3 +1,4 @@
+import {publishCase,caseResults,example} from '../mac/cases.js'
 import {schoolBoard} from '../mac/stats.js'
 import {topics} from '../mac/stats.js'
 import {template,settings,finishDue} from '../mac/quiz.js'
@@ -16,6 +17,7 @@ function valid(cfg){
       Number.isInteger(q[2])&&q[2]>=0&&q[2]<=3)
 }
 function update(sql,now,a){
+  if(a.action==='case')return publishCase(sql,now,a)
   if(a.action==='save'){
     if(!valid(a.config))return {error:'INVALID_FORM'}
     const data=JSON.stringify({...a.config,scheduledDate:typeof a.date==='string'?a.date.slice(0,16):''})
@@ -59,7 +61,8 @@ function update(sql,now,a){
     sum(EXISTS(SELECT 1 FROM responses WHERE player=players.id)) participants
     FROM players WHERE university_id IS NOT NULL GROUP BY university_id`).all()
   const drafts=sql.prepare('SELECT * FROM drafts ORDER BY id DESC').all().map(d=>{const config=JSON.parse(d.config);return {...d,config,date:config.scheduledDate}})
-  return {now,topics,ranking:schoolBoard(sql,universities,null),stats,schools,universities,drafts,rounds,template}
+  const events=sql.prepare("SELECT * FROM cases ORDER BY id DESC").all().map(e=>({...e,results:caseResults(sql,e.id)}))
+  return {example,events,now,topics,ranking:schoolBoard(sql,universities,null),stats,schools,universities,drafts,rounds,template}
 }
 export function organize(sql,now,input){
   sql.exec('BEGIN IMMEDIATE')

@@ -35,6 +35,11 @@ progress{display:block;width:100%;height:9px;accent-color:#287c54}
 .switch{display:flex;gap:6px}
 .switch button{text-align:center;padding:11px 6px;font-size:14px;margin-bottom:0}
 .switch .selected{background:#c9ec85}
+section>input:not([type=range]){width:100%;margin-top:14px;padding:14px;border:1px solid #aac3a7;border-radius:12px;font-size:16px}
+.rule{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0;padding:10px;background:#edf4e5;border-radius:12px}
+.rule select:first-child{grid-column:span 2}
+.rule input,.rule button,article select{font:inherit;width:100%;min-width:0;background:white;color:#174b36;border:1px solid #cadaaf;border-radius:8px;padding:8px;font-size:14px;margin:0}
+.metric span:last-child{white-space:normal;text-align:right}
 </style>
 <main><header><small>РСХБ PLAY · ТЕСТ</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><nav></nav>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -84,13 +89,67 @@ function note(card,text){
  p.textContent=text
  card.append(p)
 }
+let invite=(app?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'').match(/^team_([a-f0-9]{32})$/)?.[1]
+async function teamPage(action='team',input={}){
+ nav(4)
+ const ticket=reset('Моя команда')
+ info.textContent='Загружаем состав…'
+ try{
+  const {team,members,limit,locked,preview}=await api(action,input)
+  if(ticket!==screen)return
+  info.textContent=locked?'Состав зафиксирован до окончания кейса':'Команда для кейсов · 2–'+limit+' человек'
+  if(action==='team'&&input.code){
+   if(preview){
+    const card=block('Приглашение · '+preview.name)
+    note(card,'В команде '+preview.size+' из '+limit)
+    if(!team&&!locked&&preview.size<limit)line('Вступить в команду',()=>teamPage('team/join',input))
+    else if(team)note(card,team.id===preview.id?'Вы уже в этой команде.':'Сначала выйдите из своей команды.')
+    else if(preview.size>=limit)note(card,'Свободных мест нет.')
+   }else line('Приглашение недействительно. Попросите капитана прислать новую ссылку.')
+  }
+  if(team){
+   const card=block(team.name)
+   row(card,'Командный счёт',team.points+' RP')
+   for(const p of members)row(card,'Игрок '+p.id,p.id===team.captain?'Капитан':'Участник')
+   if(team.link){
+    const field=document.createElement('input')
+    field.value=team.link;field.readOnly=true;field.onclick=()=>field.select()
+    field.setAttribute('aria-label','Ссылка команды')
+    panel.append(field)
+    line('Пригласить в Telegram',()=>{
+     const url='https://t.me/share/url?url='+encodeURIComponent(team.link)+'&text='+encodeURIComponent('Вступай в команду «'+team.name+'»')
+     if(app.openTelegramLink)app.openTelegramLink(url)
+     else window.open(url,'_blank','noopener')
+    })
+    line('Заменить ссылку',()=>{if(confirm('Старая ссылка перестанет работать. Заменить?'))teamPage('team/rotate')})
+   }
+   line('Обновить состав',()=>teamPage())
+   if(!locked)line('Выйти из команды',()=>{if(confirm(team.size===1?'Команда будет закрыта. Выйти?':'Выйти из команды?'))teamPage('team/leave',{id:team.id})})
+  }else if(!locked){
+   const field=document.createElement('input')
+   field.placeholder='Название команды';field.maxLength=32
+   panel.append(field)
+   line('Создать команду',()=>teamPage('team/create',{name:field.value}))
+   const link=document.createElement('input')
+   link.placeholder='Ссылка от капитана'
+   panel.append(link)
+   line('Проверить приглашение',()=>teamPage('team',{code:link.value.trim()}))
+  }
+ }catch(e){
+  if(ticket!==screen)return
+  info.textContent=({INVALID_NAME:'Введите от 2 до 32 букв, цифр, пробелов или дефисов',NAME_TAKEN:'Это название уже занято',ROSTER_LOCKED:'Раунд уже начался',TEAM_FULL:'Команда заполнена',BAD_INVITE:'Ссылка устарела'})[e.message]||'Проверьте состав команды'
+  line('Вернуться к команде',()=>teamPage())
+ }
+ line('Открыть турниры',()=>tournament())
+}
 function renderProfile(s){
  const {player:p,farm:f,stats:t}=s
  heading.textContent=p.nickname
  const profile=block(s.universities.find(u=>u.id===p.universityId)?.name||'Профиль')
  row(profile,'Личное место','№ '+p.rank)
  row(profile,'Офис · ур. '+f.buildings.find(b=>b.kind==='office').level,'Земля '+f.landSize+'×'+f.landSize)
- const stats=block('Мои квизы')
+ line('Моя команда',()=>teamPage())
+ const stats=block('Мои личные квизы')
  row(stats,'Участие / пройдены полностью',t.played+' / '+t.completed)
  row(stats,'Победы',t.wins)
  row(stats,'Точность',t.accuracy===null?'—':t.accuracy+'% · '+t.correct+' из '+t.answered)
@@ -112,32 +171,129 @@ function renderProfile(s){
  line('Открыть турниры',()=>tournament())
 }
 
-function ratings(data,schools=false){
+function ratings(data,index=0){
+ const schools=index===1, teams=index===2
  panel.replaceChildren()
  info.textContent='Моё место · '+data.rank+'   /   '+data.points+' RP'
  const buttons=document.createElement('div')
  buttons.className='switch'
- for(const [i,title] of ['Игроки','Вузы'].entries()){
+ for(const [i,title] of ['Игроки','Вузы','Команды'].entries()){
   const b=document.createElement('button')
   b.textContent=title
-  b.className=Boolean(i)===schools?'selected':''
-  b.onclick=()=>ratings(data,Boolean(i))
+  b.className=i===index?'selected':''
+  b.onclick=()=>ratings(data,i)
   buttons.append(b)
  }
  panel.append(buttons)
- const card=block(schools?'Зачёт вузов':'Личный зачёт · топ 50')
+ const card=block(teams?'Зачёт команд':schools?'Зачёт вузов':'Личный зачёт · топ 50')
  if(schools)note(card,'Сумма RP всех студентов вуза. Категория «Другой вуз» не участвует.')
- const entries=schools?data.schools:data.personal
+ if(teams){
+  note(card,'Очки командных кейсов учитываются отдельно от личного рейтинга.')
+  line('Моя команда',()=>teamPage())
+ }
+ const entries=teams?data.teams:schools?data.schools:data.personal
  if(!entries.length)row(card,'Пока нет участников','')
  for(const p of entries){
-  const title=schools?p.name+' · '+p.students+' уч.':p.nickname
+  const title=teams?p.name:schools?p.name+' · '+p.students+' уч.':p.nickname
   row(card,p.rank+'. '+title,p.points+' RP',p.me)
  }
 }
+async function cases(path='cases',input={},selected=null){
+ nav(2)
+ const ticket=reset('Кейс-турниры')
+ info.textContent='Загружаем задания…'
+ try{
+  const {events,team}=await api(path,input)
+  if(ticket!==screen)return
+  info.textContent=team?team.name+' · '+team.size+' уч.':'Личные и командные задачи'
+  const event=events.find(e=>e.id===selected)
+  if(event){renderCase(event,team,ticket);return}
+  if(!events.length)line('Организатор пока не опубликовал кейсы.')
+  for(const e of events)line((e.mode==='team'?'Командный':'Личный')+' · '+e.title+' · '+(e.plan?'+'+e.plan.points+' RP':e.closed?'Завершён':'до '+e.maxRP+' RP'),()=>{panel.replaceChildren();renderCase(e,team,ticket)})
+ }catch(e){
+  if(ticket!==screen)return
+  info.textContent=({CASE_CLOSED:'Приём закрыт',TEAM_REQUIRED:'Нужно 2–5 участников',CAPTAIN_ONLY:'Сдаёт только капитан',ALREADY_SUBMITTED:'Решение уже принято',BAD_RULES:'Проверьте правила'})[e.message]||'Проверьте статус решения'
+  line('Обновить список кейсов',()=>cases())
+ }
+ line('Моя команда',()=>teamPage())
+ line('Открыть личный квиз',()=>tournament())
+}
+function renderCase(e,team,ticket){
+ const t=e.task
+ heading.textContent=e.title
+ info.textContent=(e.mode==='team'?'Командный':'Личный')+' · '+(e.closed?'Завершён':'До '+new Date(e.ends*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК')
+ const card=block('Задание · до '+e.maxRP+' RP')
+ const prompt=document.createElement('p');prompt.textContent=t.description;card.append(prompt)
+ note(card,'Примеры · '+t.fields.join(' / '))
+ for(const [x,y,label] of t.examples)row(card,x+' / '+y,t.labels[label])
+ if(e.plan){
+  const summary=block('Результат · +'+e.plan.points+' RP')
+  row(summary,'Пройдено тестов',e.plan.passed+' из '+e.plan.total)
+  note(summary,e.mode==='team'?'Очки начислены команде.':'Очки начислены в личный и вузовский зачёт.')
+ }else if(!e.closed){
+  const form=block('Правила обработки')
+  note(form,'Сервер применит первое подходящее правило. Если ни одно не сработает, используется последний вариант.')
+  const controls=document.createElement('div')
+  form.append(controls)
+  const select=(values,parent)=>{
+   const el=document.createElement('select')
+   values.forEach((v,i)=>el.add(new Option(v,i)))
+   parent.append(el);return el
+  }
+  const ops=['>=','<=','=','>','<']
+  const add=()=>{
+   if(controls.children.length>=8)return
+   const box=document.createElement('div')
+   box.className='rule';controls.append(box)
+   select(t.fields,box);select(ops,box)
+   const number=document.createElement('input')
+   number.type='number';number.value=0;number.step=1;box.append(number)
+   select(t.labels,box)
+   const del=document.createElement('button');del.textContent='Убрать';del.onclick=()=>box.remove();box.append(del)
+  }
+  add()
+  const more=document.createElement('button');more.textContent='+ Правило';more.onclick=add;form.append(more)
+  note(form,'Иначе')
+  const fallback=select(t.labels,form)
+  const result=document.createElement('div')
+  const allowed=e.mode==='solo'||(team?.captain&&team.size>=2)
+  let busy=false
+  async function send(final){
+   if(busy)return
+   const rules=[...controls.children].map(box=>{
+    const [field,op,value,label]=box.children
+    return {field:+field.value,op:ops[op.value],value:value.valueAsNumber,label:+label.value}
+   })
+   const body={id:e.id,rules,fallback:+fallback.value}
+   if(!rules.length||rules.some(r=>!Number.isSafeInteger(r.value))){result.textContent='Нужно хотя бы одно правило с целым числом.';return}
+   if(final&&!confirm('Отправить решение? Попытка одна.'))return
+   busy=true
+   result.textContent='Проверяем…'
+   try{
+    if(final)return await cases('cases/submit',body,e.id)
+    const {tests}=await api('cases/try',body)
+    if(ticket!==screen)return
+    result.replaceChildren()
+    for(const a of tests)row(result,a.x+' / '+a.y+' → '+t.labels[a.actual],a.pass?'Верно':'Ждали: '+t.labels[a.expected])
+   }catch{result.textContent='Проверьте условия и срок турнира.'}
+   finally{busy=false}
+  }
+  line('Проверить примеры',()=>send(false));panel.append(result)
+  line('Пробные проверки бесплатны. Итоговые RP зависят от доли пройденных открытых и скрытых тестов.')
+  if(allowed)line('Сдать решение',()=>send(true))
+  else line('Сдаёт капитан команды из 2–5 человек. Обсудите правила в чате.',()=>teamPage())
+ }
+ if(e.results.length){
+  const board=block('Рейтинг кейса')
+  for(const r of e.results)row(board,r.rank+'. '+(r.name||'Игрок '+r.author),r.points+' RP')
+ }
+ line('Все кейсы',()=>cases())
+}
 async function tournament(path='quiz',input={}){
  nav(path==='leaderboard'?3:2)
- const ticket=reset(path==='leaderboard'?'Рейтинг':'Квиз фермы')
+ const ticket=reset(path==='leaderboard'?'Рейтинг':'Личный квиз')
  info.textContent='Подключаемся…'
+ let qActive=false
  const start=Date.now()
  try{
   const q=await api(path==='leaderboard'?'ratings':path,input)
@@ -150,9 +306,11 @@ async function tournament(path='quiz',input={}){
    heading.textContent=q?.title??'Турниры'
    info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ждём анонса организатора'
    if(r)line('Верных ответов: '+r.correct+' из '+q.total+'. Бонус за место: '+r.bonus+' RP.')
+   line('Кейс-турниры',()=>cases())
    line('Проверить расписание',()=>tournament())
    line('Таблица лидеров',()=>tournament('leaderboard'))
   }else{
+   qActive=true
    heading.textContent=q.title
    const item=q.question
    if(item){
@@ -174,6 +332,7 @@ async function tournament(path='quiz',input={}){
   info.textContent=e.message==='STALE_QUESTION'?'Время ответа истекло':'Проверь состояние раунда'
   line('Продолжить',()=>tournament())
  }
+ if(qActive)line('Кейс-турниры',()=>cases())
  line('На ферму',()=>show())
 }
 const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
@@ -205,6 +364,7 @@ async function show(name='state',input={},tab=0){
    for(const u of s.universities)line(u.name,()=>show('profile',{universityId:u.id}))
    return
   }
+  if(invite){const code=invite;invite=null;return teamPage("team",{code})}
   nav(tab)
   const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
   if(tab===4){
