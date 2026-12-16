@@ -116,3 +116,9 @@ const state = await api('/api/state')
 ## Организатор
 
 Отдельный процесс обслуживает GET / и POST /manage только на 127.0.0.1:38765. Используется тот же Origin и Content-Type application/json. Действия overview, save, publish, cancel, case реализованы в [service.js](../server/admin/service.js). Это внутренний интерфейс панели. В overview содержатся ключи ответов и скрытые проверки. Не подключать его к Mini App.
+
+## Сезонный отбор
+
+POST `/api/ratings` дополнительно возвращает `championship`. В нём season (title, starts, ends, active, next), rules, participants, qualified (число прошедших), table (топ-50) и me. Строка содержит id, caseRP, quizRP, total, qualified (флаг), rank. У me также есть cases и quizzes, квизы упорядочены по убыванию сезонных RP. До первого результата rank равен null. Общая сумма points не меняется.
+
+Игровые квизы и кейсы содержат флаг qualifying. В POST /manage организатор задаёт config.qualifying при save квиза и qualifying на верхнем уровне при action=case. Значение по умолчанию false. Ошибки OUT_OF_SEASON, WEEK_FULL, MONTH_FULL и SOLO_ONLY отклоняют публикацию. В overview поле championship содержит полную таблицу без me. [Условия](CHAMPIONSHIP.md).

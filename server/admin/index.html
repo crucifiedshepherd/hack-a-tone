@@ -39,20 +39,32 @@ const university=id=>esc(data.universities.find(u=>u.id===id)?.name??'—')
 async function api(action,payload={}){
  const res=await fetch('/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})})
  const result=await res.json()
- if(result.error)throw Error(({INVALID_CASE:'Проверьте длительность, баллы, разные названия и уникальные пары чисел в тестах.',BUSY:'Уже есть активный или запланированный квиз.',TIME:'Укажите будущее время по Москве в пределах года.',STALE:'Данные изменились. Вернитесь к списку и обновите его.',INVALID_FORM:'Проверьте поля и четыре разных ответа. Бонусы должны идти по убыванию.'})[result.error]||'Проверьте данные.')
+ if(result.error)throw Error(({SOLO_ONLY:'Для отбора нужен личный кейс.',OUT_OF_SEASON:'Задание должно целиком пройти в феврале–апреле или сентябре–ноябре. Снимите отметку для обычного турнира.',MONTH_FULL:'Кейс отбора на этот месяц уже опубликован.',WEEK_FULL:'Все места квизов отбора на эту неделю заняты.',INVALID_CASE:'Проверьте длительность, баллы, разные названия и уникальные пары чисел в тестах.',BUSY:'Уже есть активный или запланированный квиз.',TIME:'Укажите будущее время по Москве в пределах года.',STALE:'Данные изменились. Вернитесь к списку и обновите его.',INVALID_FORM:'Проверьте поля и четыре разных ответа. Бонусы должны идти по убыванию.'})[result.error]||'Проверьте данные.')
  return result
+}
+function championshipPanel(c){
+ const {season,table,rules}=c
+ const rows=table.map(x=>'<tr><td>'+x.rank+'</td><td>Игрок '+x.id+'</td><td>'+x.caseRP+'</td><td>'+x.quizRP+'</td><td>'+x.total+(x.qualified?' ✓':'')+'</td></tr>').join('')
+ return '<article><h2>Отбор на чемпионат · '+esc(season.title)+'</h2><p>'+
+ (season.active?'До '+date(season.ends-1):'Межсезонье. Следующий старт '+date(season.next))+
+ ' МСК · Порог '+rules.threshold+' RP · Прошли '+c.qualified+' из '+c.participants+'</p>'+
+ '<small>Один личный кейс в месяц и '+rules.perWeek+' квиза в неделю. В зачёт идут лучшие '+rules.best+' квиза. Ферма и командные баллы не учитываются.</small>'+
+ (rows?'<details><summary>Таблица отбора</summary><table><tr><th>Место</th><th>Игрок</th><th>Кейсы</th><th>Квизы</th><th>Итого</th></tr>'+rows+'</table></details>':'')+'</article>'
+}
+function qualificationField(checked=false){
+ return '<label><input style="display:inline;width:auto" type="checkbox" name="qualifying" '+(checked?'checked':'')+'> В отбор на чемпионат · только личные задания</label>'
 }
 function home(){
  mode='home'
  const {players,active,participants}=data.stats
  const rounds=data.rounds.map(r=>{
   const status=r.settled?'Завершён':r.starts>data.now?'Запланирован':'Идёт'
-  return '<div class="item"><span class="tag">'+status+'</span><h3>'+esc(r.config.title)+'</h3><small>'+date(r.starts)+' МСК · '+r.rows.length+' участн. · '+r.completed+' завершили</small>'+
+  return '<div class="item"><span class="tag">'+status+'</span><h3>'+esc(r.config.title)+(r.config.qualifying?' · Отбор':'')+'</h3><small>'+date(r.starts)+' МСК · '+r.rows.length+' участн. · '+r.completed+' завершили</small>'+
   btn('Результаты','results:'+r.id)+' '+btn('Создать копию','copy:'+r.id)+' '+(r.starts>data.now?btn('Вернуть в черновики','cancel:'+r.id):'')+'</div>'
  }).join('')
  view.innerHTML='<div class="row"><h1>Обзор турниров</h1><div>'+btn('Обновить','home')+' '+btn('+ Создать кейс','newCase')+' '+btn('+ Создать квиз','new','primary')+'</div></div>'+
  cards([['Игроков всего',players],['Активны за 24 часа',active],['Участвовали в квизах',participants],['Доля участников',percent(participants,players)]])+
- '<div class="cols"><div>'+casesList()+'<article><h2>Личные квизы</h2>'+(rounds||'<p class="muted">Пока нет турниров. Начните с шаблона «Основы IT».</p>')+'</article><article><h2>Черновики</h2>'+
+ championshipPanel(data.championship)+'<div class="cols"><div>'+casesList()+'<article><h2>Личные квизы</h2>'+(rounds||'<p class="muted">Пока нет турниров. Начните с шаблона «Основы IT».</p>')+'</article><article><h2>Черновики</h2>'+
  (data.drafts.map(d=>'<div class="item row"><b>'+esc(d.config.title)+'</b>'+btn('Редактировать','edit:'+d.id)+'</div>').join('')||'<p class="muted">Здесь появятся сохранённые квизы.</p>')+
  '</article></div><article><h2>Зачёт вузов</h2><table><tr><th>Место</th><th>Вуз</th><th>RP</th></tr>'+
  data.ranking.map(r=>'<tr><td>'+r.rank+'</td><td>'+esc(r.name)+'</td><td>'+r.points+'</td></tr>').join('')+
@@ -84,7 +96,7 @@ function editor(){
  const c=draft.config
  const num=(label,key,v,limits='min=0 max=1000')=>field(label,key,v,'number','required '+limits)
  view.innerHTML='<div class="row"><h1>Редактор квиза</h1>'+btn('← К обзору','back')+'</div><form><fieldset>'+
- field('Название','title',c.title,'text','required maxlength=80')+'<div class="row">'+num('Секунд на вопрос','seconds',c.seconds,'min=10 max=120')+
+ qualificationField(c.qualifying)+field('Название','title',c.title,'text','required maxlength=80')+'<div class="row">'+num('Секунд на вопрос','seconds',c.seconds,'min=10 max=120')+
  num('За участие, RP','participation',c.participation)+num('За верный ответ, RP','perHit',c.perHit)+'</div><div class="row">'+
  c.bonuses.map((b,i)=>num('Место '+(i+1)+', RP','bonus'+i,b)).join('')+'</div></fieldset>'+
  c.questions.map(question).join('')+(c.questions.length<20?btn('+ Добавить вопрос','add'):'')+
@@ -96,7 +108,7 @@ function collect(){
  const form=view.querySelector('form')
  const v=k=>form.elements.namedItem(k).value.trim()
  draft.date=v('starts')
- draft.config={title:v('title'),seconds:+v('seconds'),participation:+v('participation'),perHit:+v('perHit'),bonuses:[0,1,2].map(n=>+v('bonus'+n)),
+ draft.config={qualifying:form.elements.qualifying.checked,title:v('title'),seconds:+v('seconds'),participation:+v('participation'),perHit:+v('perHit'),bonuses:[0,1,2].map(n=>+v('bonus'+n)),
  questions:draft.config.questions.map((_,i)=>[v('q'+i),[0,1,2,3].map(n=>v('a'+i+n)),+v('c'+i),v('t'+i)])}
 }
 function caseEditor(){
@@ -104,7 +116,7 @@ function caseEditor(){
  const area=(label,key,value)=>'<label>'+label+'<textarea name="'+key+'" required rows="5">'+esc(value)+'</textarea></label>'
  const tests=rows=>rows.map(([x,y,n])=>[x,y,n+1].join(' ')).join('\n')
  view.innerHTML='<div class="row"><h1>Новый кейс</h1>'+btn('Назад','home')+'</div><form><fieldset>'+
- field('Название','title',x.title,'text','required maxlength=80')+
+ qualificationField()+field('Название','title',x.title,'text','required maxlength=80')+
  '<label>Формат<select name="mode"><option value="solo">Личный</option><option value="team">Командный · 2–5 человек</option></select></label>'+
  area('Условие','description',x.description)+
  '<div class="row">'+field('Длительность, мин','minutes',30,'number','min=1 max=1440 required')+field('Максимум RP','maxRP',150,'number','min=1 max=1000 required')+'</div></fieldset>'+
@@ -117,7 +129,7 @@ function caseEditor(){
  view.querySelector('form').onsubmit=e=>e.preventDefault()
 }
 function casesList(){
- return '<article><h2>Кейс-турниры</h2>'+ (data.events.map(e=>'<div class="item"><span class="tag">'+(e.mode==='team'?'Командный':'Личный')+'</span><h3>'+esc(e.title)+'</h3><small>'+ (e.ends>data.now?'До ':'Завершён ')+date(e.ends)+' МСК</small>'+
+ return '<article><h2>Кейс-турниры</h2>'+ (data.events.map(e=>'<div class="item"><span class="tag">'+(e.mode==='team'?'Командный':'Личный')+'</span><h3>'+esc(e.title)+(e.task.qualifying?' · Отбор':'')+'</h3><small>'+ (e.ends>data.now?'До ':'Завершён ')+date(e.ends)+' МСК</small>'+
  (e.results.length?'<table><tr><th>Место</th><th>Участник</th><th>Тесты</th><th>RP</th></tr>'+e.results.map(r=>'<tr><td>'+r.rank+'</td><td>'+esc(r.name||'Игрок '+r.author)+'</td><td>'+r.plan.passed+' / '+r.plan.total+'</td><td>'+r.points+'</td></tr>').join('')+'</table>':'Пока нет решений')+'</div>').join('')||'Пока нет кейсов.')+'</article>'
 }
 async function run(action){
@@ -138,7 +150,7 @@ async function run(action){
    })
    const task={description:v('description'),fields:[v('f0'),v('f1')],labels:[v('l0'),v('l1'),v('l2')],examples:tests('examples'),hidden:tests('hidden')}
    if(!confirm('Открыть турнир прямо сейчас?'))return
-   await api('case',{title:v('title'),mode:v('mode'),maxRP:+v('maxRP'),minutes:+v('minutes'),task})
+   await api('case',{qualifying:form.elements.qualifying.checked,title:v('title'),mode:v('mode'),maxRP:+v('maxRP'),minutes:+v('minutes'),task})
   }
   if(key==='new'||key==='edit'||key==='copy'){
    draft=structuredClone(key==='edit'?data.drafts.find(x=>x.id===id):{config:key==='new'?data.template:data.rounds.find(x=>x.id===id).config})

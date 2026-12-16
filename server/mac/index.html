@@ -224,13 +224,34 @@ function renderProfile(s){
  line('Открыть турниры',()=>tournament())
 }
 
+function championshipPage(c){
+ const {me,rules,season}=c
+ const date=t=>new Date(t*1000).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})
+ info.textContent=season.active?'До '+date(season.ends-1)+' включительно':'Межсезонье · новый старт '+date(season.next)
+ const panelScore=block(season.title+' · '+(me.qualified?'Отбор пройден':season.active?'Идёт отбор':'Итоги'))
+ row(panelScore,'Сезонные RP',me.total+' / '+rules.threshold,true)
+ const bar=document.createElement('progress')
+ bar.max=rules.threshold;bar.value=me.total;bar.setAttribute('aria-label','Отбор на чемпионат')
+ panelScore.append(bar)
+ row(panelScore,'Кейсы',me.caseRP+' RP')
+ row(panelScore,'Лучшие квизы',me.quizRP+' RP')
+ row(panelScore,'Место',me.rank?'№ '+me.rank:'Пока нет результата')
+ if(!me.qualified && season.active)note(panelScore,'До прохода ещё '+(rules.threshold-me.total)+' RP.')
+ note(panelScore,'Один личный кейс в месяц до '+rules.case.max+' RP и лучшие '+rules.best+' квиза сезона до '+rules.quiz.max+' RP каждый. Учитываются только отмеченные задания. Общий рейтинг считается отдельно.')
+ const detail=block('Мои результаты')
+ for(const e of me.cases)row(detail,e.title+' · '+e.passed+'/'+e.total,e.rp+' RP')
+ me.quizzes.forEach((q,i)=>row(detail,q.title+' · '+q.correct+'/'+q.total,q.rp+' RP'+(i>=rules.best?' · вне зачёта':'')))
+ if(!me.rank)note(detail,'Здесь появятся сданные кейсы и завершённые квизы отбора.')
+ const top=block('Топ сезона · прошли '+c.qualified+' из '+c.participants)
+ for(const x of c.table)row(top,x.rank+'. Игрок '+x.id+(x.qualified?' ✓':''),x.total+' RP',x.id===me.id)
+}
 function ratings(data,index=0){
  const schools=index===1, teams=index===2
  panel.replaceChildren()
  info.textContent='Моё место · '+data.rank+'   /   '+data.points+' RP'
  const buttons=document.createElement('div')
  buttons.className='switch'
- for(const [i,title] of ['Игроки','Вузы','Команды'].entries()){
+ for(const [i,title] of ['Игроки','Вузы','Команды','Отбор'].entries()){
   const b=document.createElement('button')
   b.textContent=title
   b.className=i===index?'selected':''
@@ -238,6 +259,7 @@ function ratings(data,index=0){
   buttons.append(b)
  }
  panel.append(buttons)
+ if(index===3)return championshipPage(data.championship)
  const card=block(teams?'Зачёт команд':schools?'Зачёт вузов':'Личный зачёт · топ 50')
  if(schools)note(card,'Сумма RP всех студентов вуза. Категория «Другой вуз» не участвует.')
  if(teams){
@@ -263,7 +285,7 @@ async function cases(path='cases',input={},selected=null){
   const event=events.find(e=>e.id===selected)
   if(event){renderCase(event,team,ticket);return}
   if(!events.length)line('Организатор пока не опубликовал кейсы.')
-  for(const e of events)line((e.mode==='team'?'Командный':'Личный')+' · '+e.title+' · '+(e.plan?'+'+e.plan.points+' RP':e.closed?'Завершён':'до '+e.maxRP+' RP'),()=>{panel.replaceChildren();renderCase(e,team,ticket)})
+  for(const e of events)line((e.qualifying?'Отбор · ':'')+(e.mode==='team'?'Командный':'Личный')+' · '+e.title+' · '+(e.plan?'+'+e.plan.points+' RP':e.closed?'Завершён':'до '+e.maxRP+' RP'),()=>{panel.replaceChildren();renderCase(e,team,ticket)})
  }catch(e){
   if(ticket!==screen)return
   info.textContent=({CASE_CLOSED:'Приём закрыт',TEAM_REQUIRED:'Нужно 2–5 участников',CAPTAIN_ONLY:'Сдаёт только капитан',ALREADY_SUBMITTED:'Решение уже принято',BAD_RULES:'Проверьте правила'})[e.message]||'Проверьте статус решения'
@@ -275,7 +297,7 @@ async function cases(path='cases',input={},selected=null){
 }
 function renderCase(e,team,ticket){
  const t=e.task
- heading.textContent=e.title
+ heading.textContent=(e.qualifying?'Отбор · ':'')+e.title
  info.textContent=(e.mode==='team'?'Командный':'Личный')+' · '+(e.closed?'Завершён':'До '+new Date(e.ends*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК')
  const card=block('Задание · до '+e.maxRP+' RP')
  const prompt=document.createElement('p');prompt.textContent=t.description;card.append(prompt)
@@ -360,13 +382,14 @@ async function tournament(path='quiz',input={}){
    const r=q?.result
    heading.textContent=q?.title??'Турниры'
    info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ждём анонса организатора'
+   if(q?.qualifying)line('Квиз отбора на чемпионат')
    if(r)line('Верных ответов: '+r.correct+' из '+q.total+'. Бонус за место: '+r.bonus+' RP.')
    line('Кейс-турниры',()=>cases())
    line('Проверить расписание',()=>tournament())
    line('Таблица лидеров',()=>tournament('leaderboard'))
   }else{
    qActive=true
-   heading.textContent=q.title
+   heading.textContent=(q.qualifying?'Отбор · ':'')+q.title
    const item=q.question
    if(item){
     line(item.prompt)

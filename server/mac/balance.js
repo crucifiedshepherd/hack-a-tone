@@ -8,6 +8,10 @@ export const balance = {
   trophies: { 15: 1, 30: 3, 50: 6 },
   prestigeTitles: ['Новичок','Опытный фермер','Предприниматель','Агромагнат','Промышленник','Агробарон'],
   prestigePercent: 5, boostMinutes: 30, boostFactor: 2,
+  championship: {
+    threshold: 1800, best: 4, perWeek: 2,
+    quiz: {max: 100, power: 2}, case: {max: 1000, power: 1.5}
+  },
   seasons: [[2,4,'Весна'], [9,11,'Осень']],
   streakBonus: [[3,5],[7,10],[14,15],[21,20],[30,25]],
   maxFreezes: 2, coinGrowthPercent: 2,

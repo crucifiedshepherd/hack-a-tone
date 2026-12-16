@@ -1,3 +1,4 @@
+import {championship,checkSlot} from '../mac/championship.js'
 import {publishCase,caseResults,example} from '../mac/cases.js'
 import {schoolBoard} from '../mac/stats.js'
 import {topics} from '../mac/stats.js'
@@ -32,6 +33,10 @@ function update(sql,now,a){
     const starts=a.starts??now+10
     if(!Number.isSafeInteger(starts)||starts<=now||starts>now+31536000)return {error:'TIME'}
     const cfg=JSON.parse(draft.config)
+    if(cfg.qualifying===true){
+      const error=checkSlot(sql,'quiz',starts,starts+cfg.seconds*cfg.questions.length)
+      if(error)return {error}
+    }
     const {id}=sql.prepare('INSERT INTO rounds(starts,ends) VALUES(?,?) RETURNING id')
       .get(starts,starts+cfg.seconds*cfg.questions.length)
     sql.prepare('INSERT INTO round_config VALUES(?,?)').run(id,draft.config)
@@ -62,7 +67,7 @@ function update(sql,now,a){
     FROM players WHERE university_id IS NOT NULL GROUP BY university_id`).all()
   const drafts=sql.prepare('SELECT * FROM drafts ORDER BY id DESC').all().map(d=>{const config=JSON.parse(d.config);return {...d,config,date:config.scheduledDate}})
   const events=sql.prepare("SELECT * FROM cases ORDER BY id DESC").all().map(e=>({...e,results:caseResults(sql,e.id)}))
-  return {example,events,now,topics,ranking:schoolBoard(sql,universities,null),stats,schools,universities,drafts,rounds,template}
+  return {championship:championship(sql,now),example,events,now,topics,ranking:schoolBoard(sql,universities,null),stats,schools,universities,drafts,rounds,template}
 }
 export function organize(sql,now,input){
   sql.exec('BEGIN IMMEDIATE')

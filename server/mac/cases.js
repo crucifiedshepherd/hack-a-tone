@@ -1,3 +1,4 @@
+import {checkSlot} from './championship.js'
 import {prepareTeams,manage,membership} from './teams.js'
 
 export function prepareCases(sql){
@@ -54,8 +55,13 @@ export function publishCase(sql,now,a){
  const title=typeof a.title==='string'?a.title.trim():''
  if(!title||title.length>80||!['solo','team'].includes(mode)||![maxRP,minutes].every(Number.isInteger)||
     !validTask(task)||maxRP<1||maxRP>1000||minutes<1||minutes>1440)return {error:'INVALID_CASE'}
+ if(a.qualifying===true){
+   if(mode!=='solo')return {error:'SOLO_ONLY'}
+   const error=checkSlot(sql,'case',now,now+60*minutes)
+   if(error)return {error}
+ }
  return sql.prepare('INSERT INTO cases(title,mode,task,maxRP,starts,ends) VALUES(?,?,?,?,?,?) RETURNING id')
-   .get(title,mode,JSON.stringify(task),maxRP,now,now+60*minutes)
+   .get(title,mode,JSON.stringify({...task,qualifying:a.qualifying===true}),maxRP,now,now+60*minutes)
 }
 
 function dispatch(sql,user,now,path,input){
@@ -87,8 +93,8 @@ function dispatch(sql,user,now,path,input){
  const events=sql.prepare('SELECT * FROM cases ORDER BY id DESC').all().map(e=>{
    const own=sql.prepare('SELECT data FROM entrants e JOIN plans p ON p.id=e.plan WHERE e.event=? AND e.player=?').get(e.id,p.id)
    const results=caseResults(sql,e.id).map(({plan,...entry})=>entry)
-   const {description,fields,labels,examples}=JSON.parse(e.task)
-   return {...e,task:{description,fields,labels,examples},closed:now>=e.ends,plan:own?JSON.parse(own.data):null,results}
+   const {description,fields,labels,examples,qualifying}=JSON.parse(e.task)
+   return {...e,qualifying:qualifying===true,task:{description,fields,labels,examples},closed:now>=e.ends,plan:own?JSON.parse(own.data):null,results}
  })
  return {events,team:team?{name:team.name,size:team.size,captain:team.captain===p.id}:null}
 }

@@ -66,7 +66,7 @@ function processQuiz(sql,id,now,path,input){
     if(!r) return {error:'UNKNOWN_ROUND'}
   }
   if(!r) return path==='/api/quiz/answer'?{error:'STALE_ROUND'}:null
-  const {questions,seconds,title,participation,perHit,bonuses}=settings(sql,r.id)
+  const {questions,seconds,title,participation,perHit,bonuses,qualifying}=settings(sql,r.id)
   const pos=Math.floor((now-r.starts)/seconds)
   const status=r.settled?'finished':pos<0?'scheduled':'live'
   if(path==='/api/quiz/answer'){
@@ -77,7 +77,7 @@ function processQuiz(sql,id,now,path,input){
       .run(r.id,player.id,pos,choice,Number(choice===questions[pos][2]))
     if(!saved.changes) return {error:'STALE_ANSWER'}
   }
-  const q={id:r.id,title,seconds,participation,perHit,bonuses,serverTime:now,startsAt:r.starts,endsAt:r.ends,status,total:questions.length}
+  const q={id:r.id,qualifying:qualifying===true,title,seconds,participation,perHit,bonuses,serverTime:now,startsAt:r.starts,endsAt:r.ends,status,total:questions.length}
   if(status==='live'){
     const [prompt,options]=questions[pos]
     const answer=sql.prepare('SELECT choice FROM responses WHERE round=? AND player=? AND pos=?').get(r.id,player?.id??0,pos)

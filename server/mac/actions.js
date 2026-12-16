@@ -1,3 +1,4 @@
+import {championship} from './championship.js'
 import {progression,trophies,visit} from './progress.js'
 import {competition} from './cases.js'
 import {teamBoard} from './teams.js'
@@ -23,7 +24,7 @@ export async function handle(db,id,now,path,input){
     if(!player?.university_id)return {error:'SELECT_UNIVERSITY'}
     if(path==='/api/ratings'){
       const {rank}=db.sql.prepare('SELECT count(*)+1 rank FROM players WHERE university_id IS NOT NULL AND points>?').get(player.points)
-      return {teams:teamBoard(db.sql,player.id),personal:current,schools:schoolBoard(db.sql,universities,player.university_id),rank,points:player.points}
+      return {championship:championship(db.sql,now,player.id),teams:teamBoard(db.sql,player.id),personal:current,schools:schoolBoard(db.sql,universities,player.university_id),rank,points:player.points}
     }
   }
   if(path.startsWith('/api/quiz') || path==='/api/leaderboard') return current
