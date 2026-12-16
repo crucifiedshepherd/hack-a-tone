@@ -34,3 +34,5 @@ CREATE TABLE responses(
 CREATE TABLE rewards(
       round INTEGER, player INTEGER, correct INTEGER, rank INTEGER, bonus INTEGER, points INTEGER,
       PRIMARY KEY(round,player));
+
+CREATE TABLE IF NOT EXISTS player_details(player INTEGER PRIMARY KEY, name TEXT NOT NULL, studyGroup TEXT NOT NULL);

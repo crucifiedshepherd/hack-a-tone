@@ -49,3 +49,16 @@ test('stats isolate players, untagged questions, skips and live rounds',async t=
  assert.equal((await call(22,'ratings',{},112)).schools[0].points,70)
  assert.equal(JSON.stringify(result).includes('questions'),false)
 })
+
+test('private details are scoped to the current player and can be cleared',async t=>{
+ const {call}=setup(t)
+ for(const id of [11,22])await call(id,'profile',{universityId:1})
+ const fields={name:'Анна Иванова',studyGroup:'ПИ-25'}
+ await call(11,'profile/details',{...fields,id:22})
+ assert.deepEqual({...((await call(11,'stats')).details)},fields)
+ assert.equal((await call(22,'stats')).details.name,'')
+ assert.equal((await call(11,'profile/details',{...fields,name:'я'.repeat(81)})).error,'INVALID_DETAILS')
+ assert.ok(!JSON.stringify(await call(22,'ratings')).includes(fields.name))
+ await call(11,'profile/details',{name:'',studyGroup:''})
+ assert.equal((await call(11,'stats')).details.studyGroup,'')
+})

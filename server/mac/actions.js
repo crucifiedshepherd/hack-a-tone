@@ -9,7 +9,7 @@ import {quiz} from './quiz.js'
 import {loadSnapshot,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
-export const routes=['/api/cases/try','/api/cases','/api/cases/submit','/api/team','/api/team/create','/api/team/join','/api/team/rotate','/api/team/leave','/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell','/api/farm/collect','/api/farm/boost','/api/farm/prestige']
+export const routes=['/api/profile/details','/api/cases/try','/api/cases','/api/cases/submit','/api/team','/api/team/create','/api/team/join','/api/team/rotate','/api/team/leave','/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell','/api/farm/collect','/api/farm/boost','/api/farm/prestige']
 // An empty quiz schedule is a successful JSON null response.
 export function responseStatus(result) {
   const error = result?.error
@@ -17,6 +17,15 @@ export function responseStatus(result) {
 }
 
 export async function handle(db,id,now,path,input){
+  if(path==='/api/profile/details'){
+    const player=db.sql.prepare('SELECT id FROM players WHERE telegram_id=? AND university_id IS NOT NULL').get(id)
+    if(!player)return {error:'SELECT_UNIVERSITY'}
+    const valid=(v,max)=>typeof v==='string' && v.length<=max && !/[\p{Cc}\p{Cf}]/u.test(v)
+    if(!valid(input?.name,80)||!valid(input?.studyGroup,32))return {error:'INVALID_DETAILS'}
+    const name=input.name.trim(),studyGroup=input.studyGroup.trim()
+    db.sql.prepare('INSERT OR REPLACE INTO player_details(player,name,studyGroup) VALUES(?,?,?)').run(player.id,name,studyGroup)
+    return {name,studyGroup}
+  }
   if(path.startsWith('/api/team')||path.startsWith('/api/cases'))return competition(db.sql,id,now,path,input)
   const current=db.sql ? quiz(db.sql,id,now,path==='/api/ratings'?'/api/leaderboard':path,input) : null
   if(path==='/api/ratings'||path==='/api/stats'){
@@ -35,6 +44,7 @@ export async function handle(db,id,now,path,input){
   if(db.sql)db.sql.prepare('INSERT OR REPLACE INTO activity VALUES(?,?)').run(state.player.id,now)
   const error=settleFarm(db,id,now,path,input,state,snapshot.raw)
   if(error) return {error}
+  if(path==='/api/stats')state.details=db.sql.prepare('SELECT name,studyGroup FROM player_details WHERE player=?').get(state.player.id)??{name:'',studyGroup:''}
   const f=state.farm
   return {...state,progression:f.progress ? progression(f) : undefined,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
 }

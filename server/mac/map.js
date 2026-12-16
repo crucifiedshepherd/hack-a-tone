@@ -247,7 +247,13 @@ function farmMap(s,ticket){
   desc.className='description';desc.textContent=title(b)+' · '+b.width+'×'+b.height+' · Выбери место на карте'
   menu.replaceChildren(desc)
   btn(reason||(b.id?'Перенести':'Купить за '+s.buildPrices[b.kind]),()=>show(b.id?'farm/move':'farm/build',{version,id:b.id,x:b.x,y:b.y,kind:b.kind}),!!reason)
-  btn('Отмена',home);draw()
+  btn('Отмена',()=>{
+   proposal=null
+   const original=f.buildings.find(item=>item.id===b.id)
+   if(original)select(original)
+   else catalog(b.width===1)
+   draw()
+  });draw()
  }
  function select(b){
   menu.className='tools'

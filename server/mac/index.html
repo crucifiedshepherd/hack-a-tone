@@ -107,14 +107,24 @@ function line(text,action){
  const el=document.createElement(action?'button':'p')
  el.textContent=text
  if(action)el.onclick=action
- const art={'Моя команда':'team-case','Развитие и награды':'gift','Кейс-турниры':'team-case','Проверить расписание':'clock','Таблица лидеров':'podium','На ферму':'signpost'}[text]
+ const art={'Открыть турниры':'trophy','Моя команда':'team-case','Развитие и награды':'gift','Кейс-турниры':'team-case','Обновить расписание':'clock','Таблица лидеров':'podium','На ферму':'signpost'}[text]
  if(art&&action){el.className='link';graphics.icon(el,'extras',art)}
  panel.append(el)
 }
 const heading=document.querySelector('h1')
 let timer,screen=0,observer,camera={x:0,y:0,z:Math.min(2.4,Math.max(1.15,innerWidth/300),innerHeight/320)}
+// Only replay read-only views. Never repeat a sale, reward or submission.
+const trail=[]
+const back=document.querySelector('#returnFarm')
+function rememberView(key,open){
+ const index=trail.findIndex(view=>view.key===key)
+ if(index>=0)trail.length=index
+ trail.push({key,open})
+ back.textContent=trail.length>2?'‹ Назад':'‹ На ферму'
+}
 function reset(title){
  window.scrollTo(0,0)
+ document.querySelector("main").scrollTop=0
  observer?.disconnect()
  clearInterval(timer)
  info.className=''
@@ -147,7 +157,9 @@ function note(card,text){
 }
 let invite=(app?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'').match(/^team_([a-f0-9]{32})$/)?.[1]
 async function teamPage(action='team',input={}){
+ rememberView('team',()=>teamPage())
  nav(4)
+ document.body.dataset.tab='team'
  const ticket=reset('Моя команда')
  info.textContent='Загружаем состав…'
  try{
@@ -184,12 +196,18 @@ async function teamPage(action='team',input={}){
   }else if(!locked){
    const field=document.createElement('input')
    field.placeholder='Название команды';field.maxLength=32
-   panel.append(field)
+   const create=block('Новая команда')
+   field.setAttribute('aria-label',field.placeholder)
+   create.append(field)
    line('Создать команду',()=>teamPage('team/create',{name:field.value}))
+   create.append(panel.lastChild)
+   const join=block('Вступить по приглашению')
    const link=document.createElement('input')
    link.placeholder='Ссылка от капитана'
-   panel.append(link)
+   link.setAttribute('aria-label',link.placeholder)
+   join.append(link)
    line('Проверить приглашение',()=>teamPage('team',{code:link.value.trim()}))
+   join.append(panel.lastChild)
   }
  }catch(e){
   if(ticket!==screen)return
@@ -200,17 +218,59 @@ async function teamPage(action='team',input={}){
 }
 function renderProfile(s){
  const {player:p,farm:f,stats:t}=s
- heading.textContent=p.nickname
+ heading.textContent='Профиль'
+ const user=demo?null:app?.initDataUnsafe?.user
+ const identity=block(user?.username?'@'+user.username:user?.first_name||p.nickname)
+ identity.className='identity'
+ const avatar=document.createElement('span')
+ avatar.className='avatar'
+ avatar.textContent=(user?.first_name||p.nickname).slice(0,1).toUpperCase()
+ if(user?.photo_url?.startsWith('https://')){
+  const img=new Image()
+  img.alt=''
+  img.referrerPolicy='no-referrer'
+  img.onload=()=>avatar.replaceChildren(img)
+  img.src=user.photo_url
+ }
+ identity.prepend(avatar)
+ const caption=document.createElement('small')
+ const describe=()=>caption.textContent=[s.details.name,s.details.studyGroup].filter(Boolean).join(' · ')||'Имя и группа не указаны'
+ describe()
+ const editor=document.createElement('details')
+ editor.innerHTML='<summary>Изменить профиль</summary><form><label>Имя и фамилия<input name="fullName" maxlength="80" autocomplete="name"></label><label>Учебная группа<input name="studyGroup" maxlength="32" placeholder="Например, ПИ-25"></label><small>Оба поля необязательны. В рейтинге останется игровой ник.</small><button class="primary">Сохранить</button></form>'
+ const form=editor.querySelector('form'),save=form.querySelector('button')
+ form.elements.fullName.value=s.details.name
+ form.elements.studyGroup.value=s.details.studyGroup
+ const message=document.createElement('small')
+ message.setAttribute('role','status')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  save.disabled=true
+  message.textContent='Сохраняем…'
+  try{
+   s.details=await api('profile/details',{name:form.elements.fullName.value,studyGroup:form.elements.studyGroup.value})
+   describe()
+   editor.open=false
+   message.textContent='Сохранено'
+  }catch{message.textContent='Не удалось сохранить. Проверь данные и попробуй ещё раз.'}
+  finally{save.disabled=false}
+ }
+ identity.append(caption,editor,message)
  const profile=block(s.universities.find(u=>u.id===p.universityId)?.name||'Профиль')
  row(profile,'Личное место','№ '+p.rank)
  row(profile,'Офис · ур. '+f.buildings.find(b=>b.kind==='office').level,'Земля '+f.landSize+'×'+f.landSize)
  line('Моя команда',()=>teamPage())
  line('Развитие и награды',()=>show('state',{},5))
- const stats=block('Мои личные квизы')
+ if(!t.played){
+  note(block('Личные квизы'),'После первого квиза здесь появятся результаты и точность по темам.')
+  line('Открыть турниры',()=>tournament())
+  return
+ }
+ const stats=block('Личные квизы')
  row(stats,'Участие / пройдены полностью',t.played+' / '+t.completed)
  row(stats,'Победы',t.wins)
  row(stats,'Точность',t.accuracy===null?'—':t.accuracy+'% · '+t.correct+' из '+t.answered)
- const skills=block('Skill Score')
+ const skills=block('Точность по темам')
  note(skills,'Доля верных ответов по темам завершённых квизов. Пропуски не учитываются.')
  if(!t.skills.length)row(skills,'Пока нет ответов с указанной темой','')
  for(const a of t.skills){
@@ -250,9 +310,10 @@ function championshipPage(c){
  for(const x of c.table)row(top,x.rank+'. Игрок '+x.id+(x.qualified?' ✓':''),x.total+' RP',x.id===me.id)
 }
 function ratings(data,index=0){
+ rememberView('ratings',()=>tournament('leaderboard',{index}))
  const schools=index===1, teams=index===2
  panel.replaceChildren()
- info.textContent='Моё место · '+data.rank+'   /   '+data.points+' RP'
+ info.textContent='Моё место — '+data.rank+' · '+data.points+' RP'
  const buttons=document.createElement('div')
  buttons.className='switch'
  for(const [i,title] of ['Игроки','Вузы','Команды','Отбор'].entries()){
@@ -280,6 +341,7 @@ function ratings(data,index=0){
  }
 }
 async function cases(path='cases',input={},selected=null){
+ rememberView('cases',()=>cases())
  nav(2)
  const ticket=reset('Кейс-турниры')
  info.textContent='Загружаем задания…'
@@ -301,6 +363,7 @@ async function cases(path='cases',input={},selected=null){
  line('Открыть личный квиз',()=>tournament())
 }
 function renderCase(e,team,ticket){
+ rememberView('case',()=>cases('cases',{},e.id))
  const t=e.task
  heading.textContent=(e.qualifying?'Отбор · ':'')+e.title
  info.textContent=(e.mode==='team'?'Командный':'Личный')+' · '+(e.closed?'Завершён':'До '+new Date(e.ends*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК')
@@ -372,21 +435,23 @@ function renderCase(e,team,ticket){
  line('Все кейсы',()=>cases())
 }
 async function tournament(path='quiz',input={}){
+ if(path==='leaderboard')rememberView('ratings',()=>tournament('leaderboard'))
+ else rememberView('quiz',()=>tournament())
  nav(path==='leaderboard'?3:2)
  const ticket=reset(path==='leaderboard'?'Рейтинг':'Личный квиз')
  info.textContent='Подключаемся…'
  let qActive=false
  const start=Date.now()
  try{
-  const q=await api(path==='leaderboard'?'ratings':path,input)
+  const q=await api(path==='leaderboard'?'ratings':path,path==='leaderboard'?{}:input)
   if(ticket!==screen)return
   if(path==='leaderboard'){
-   ratings(q)
+   ratings(q,input.index??0)
    return
   }else if(!q||q.status==='finished'){
    const r=q?.result
    heading.textContent=q?.title??'Турниры'
-   info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ждём анонса организатора'
+   info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ближайший квиз пока не назначен'
    if(q?.qualifying)line('Квиз отбора на чемпионат')
    if(r)line('Верных ответов: '+r.correct+' из '+q.total+'. Бонус за место: '+r.bonus+' RP.')
    if(!q){
@@ -395,7 +460,7 @@ async function tournament(path='quiz',input={}){
     note(quiz,'Вопросы на время. Зарабатывай RP для себя и своего вуза.')
    }
    line('Кейс-турниры',()=>cases())
-   line('Проверить расписание',()=>tournament())
+   line('Обновить расписание',()=>tournament())
    line('Таблица лидеров',()=>tournament('leaderboard'))
   }else{
    qActive=true
@@ -433,7 +498,12 @@ function toggleSections(open){
  sections.textContent=open?'× Закрыть':'☰ Меню'
 }
 sections.onclick=()=>toggleSections(sections.getAttribute('aria-expanded')!=='true')
-document.querySelector('#returnFarm').onclick=()=>show()
+back.onclick=()=>{
+ trail.pop()
+ const previous=trail.at(-1)
+ if(previous)previous.open()
+ else show()
+}
 document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('nav,#sections'))toggleSections(false)
 })
@@ -447,7 +517,7 @@ function nav(active){
   button.textContent=text
   graphics.icon(button,'icons',['farm','market','tournaments','rank','profile'][i])
   if(i===active){button.className='active';button.setAttribute('aria-current','page')}
-  button.onclick=()=>i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)
+  button.onclick=()=>{trail.splice(1);return i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)}
   bar.append(button)
  })
 }
@@ -503,6 +573,7 @@ function rewardLink(s){
  graphics.icon(link,'extras',ready?'gift':'chest-closed')
 }
 async function show(name='state',input={},tab=0){
+ rememberView(tab,()=>show('state',{},tab))
  const ticket=reset(tabs[tab]||'Развитие и награды')
  if(!demo&&!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
  line('Обновляем ферму…')
@@ -522,28 +593,41 @@ async function show(name='state',input={},tab=0){
   const report=rememberFarm(s)
   if(invite){const code=invite;invite=null;return teamPage("team",{code})}
   nav(tab===5?4:tab)
+  if(tab===5)document.body.dataset.tab='rewards'
   if(s.awardedRP)line('Достижение · +'+s.awardedRP+' RP')
   if(tab===5){renderRewards(s);window.scrollTo(0,0);return}
   const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
   if(tab===4){
    renderProfile(s)
   }else if(tab===1){
-   line('Склад '+used+' / '+f.capacity)
+   line('Склад · '+used+' из '+f.capacity)
    panel.lastChild.className='banner market'
+   graphics.icon(panel.lastChild,'extras','market-cart')
    for(const [product,quantity] of Object.entries(f.inventory)){
     const price=s.market.prices[product]
     const productCard=block(products[product])
     productCard.className='product'
     graphics.icon(productCard,'items',product)
-    note(productCard,quantity+' шт. в наличии · '+price+' монет за шт.')
+    note(productCard,quantity+' шт. в наличии · '+price+' за шт.')
     if(quantity){
      const count=document.createElement('input')
-     count.setAttribute('aria-label','Количество · '+products[product]);count.type='range';count.min=1;count.max=quantity;count.value=quantity
-     count.style.width='100%';productCard.append(count)
+     count.setAttribute('aria-label','Количество · '+products[product]);count.type='range';count.min=1;count.max=quantity;count.value=1
+     const controls=document.createElement('div')
+     controls.className='quantity'
+     const all=document.createElement('button')
+     all.textContent='Выбрать всё'
+     all.onclick=()=>{count.value=quantity;count.oninput()}
+     controls.append(count,all)
+     productCard.append(controls)
      line('',()=>show('market/sell',{version,product,quantity:Number(count.value),period:s.market.period},1))
      const button=panel.lastChild
      productCard.append(button)
-     count.oninput=()=>button.textContent='Продать '+count.value+' за '+count.value*price
+     count.oninput=()=>{
+      all.disabled=Number(count.value)===quantity
+      button.textContent='Продать '+count.value+' шт. за '+count.value*price
+      graphics.icon(button,'items','coins')
+      if(button.querySelector('img'))button.append(button.querySelector('img'))
+     }
      count.oninput()
     }
    }

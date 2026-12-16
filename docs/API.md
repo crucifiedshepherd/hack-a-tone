@@ -48,7 +48,7 @@ const state = await api('/api/state')
 
 ## Развитие и награды
 
-Всего 25 игровых POST-маршрутов. После выбора вуза в ответах с фермой есть [фрагмент состояния](stage0/progression.json) для первого осеннего визита. До выбора вуза этих полей нет.
+Всего 26 игровых POST-маршрутов. После выбора вуза в ответах с фермой есть [фрагмент состояния](stage0/progression.json) для первого осеннего визита. До выбора вуза этих полей нет.
 
 | Маршрут | Тело | Действие |
 |---|---|---|
@@ -122,3 +122,7 @@ const state = await api('/api/state')
 POST `/api/ratings` дополнительно возвращает `championship`. В нём season (title, starts, ends, active, next), rules, participants, qualified (число прошедших), table (топ-50) и me. Строка содержит id, caseRP, quizRP, total, qualified (флаг), rank. У me также есть cases и quizzes, квизы упорядочены по убыванию сезонных RP. До первого результата rank равен null. Общая сумма points не меняется.
 
 Игровые квизы и кейсы содержат флаг qualifying. В POST /manage организатор задаёт config.qualifying при save квиза и qualifying на верхнем уровне при action=case. Значение по умолчанию false. Ошибки OUT_OF_SEASON, WEEK_FULL, MONTH_FULL и SOLO_ONLY отклоняют публикацию. В overview поле championship содержит полную таблицу без me. [Условия](CHAMPIONSHIP.md).
+
+## Данные профиля
+
+POST `/api/profile/details` принимает строки `name` (до 80) и `studyGroup` (до 32). Пустые строки очищают поля. Игрок определяется по текущему входу. Ответ возвращает оба поля, также доступные владельцу в `details` ответа `/api/stats`. Ошибка формата — `INVALID_DETAILS`. Telegram-ник и фото отображаются клиентом без записи в базу.

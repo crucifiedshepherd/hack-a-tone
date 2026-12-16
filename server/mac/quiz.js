@@ -16,6 +16,7 @@ export function prepareQuiz(sql){
   prepareCases(sql)
   sql.exec(`
     PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS player_details(player INTEGER PRIMARY KEY, name TEXT NOT NULL, studyGroup TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS round_config(id INTEGER PRIMARY KEY, config TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS drafts(id INTEGER PRIMARY KEY, config TEXT NOT NULL, revision INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS activity(player INTEGER PRIMARY KEY, seen INTEGER NOT NULL);
