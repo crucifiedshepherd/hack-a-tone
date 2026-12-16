@@ -1,0 +1,21 @@
+.farm-art {
+  --ink:#141b25;
+  --panel:#22293a;
+  --accent:#89e159;
+  --mint:#b9f598;
+  --ice:#c9fafa;
+  --cream:#fffbef;
+  --nature:saturate(.87) contrast(.96);
+}
+.farm-art .landscape {filter:var(--nature)}
+.farm-art .resources,.farm-art .tabs {
+  display:flex;align-items:center;justify-content:space-evenly;
+  background:var(--ink);color:var(--cream);padding:10px 0;
+  font-variant-numeric:tabular-nums;
+}
+.farm-art .resources span,.farm-art .tabs span {display:flex;align-items:center;gap:3px;font-weight:650;font-size:13px}
+.farm-art .resources img {width:27px}
+.farm-art .tabs span {flex-direction:column;font-size:11px}
+.farm-art .tabs img {width:21px;filter:brightness(0) invert(1)}
+.farm-art .tabs .active {background:var(--accent);color:var(--ink);border-radius:14px;padding:5px 13px}
+.farm-art .tabs .active img {filter:none}

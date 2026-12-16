@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ферма · Каталог графики</title>
+<link rel="stylesheet" href="theme.css"><style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 16px 70px;background:#faf9f2;color:#141b25;font:16px system-ui;max-width:1170px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+small{font-weight:bold;letter-spacing:.13em}h1{font-size:clamp(28px,5vw,52px);letter-spacing:-.05em;margin:4px 0 16px}
+button{border:none;border-radius:20px;padding:11px 15px;background:#e6ebed;color:inherit;font-weight:bold;cursor:pointer}
+[aria-pressed=true]{background:#141b25;color:#89e159}
+main{display:grid;grid-template-columns: minmax(290px, .9fr) 1fr;gap:20px;align-items:start}
+#map{background:center 45%/cover var(--valley);aspect-ratio:.96;position:relative;overflow:hidden}
+.slot{position:absolute;width:35%;aspect-ratio:1;transform:translate(-50%,-66.35%);pointer-events:none}
+.slot img{position:absolute;width:100%}.slot .lock{width:14%;left:43%;top:58%;background:#fffad9;padding:2%;border-radius:50%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(121px,1fr));gap:8px}
+a{background:#e8f0df;border-radius:14px;text-decoration:none;color:inherit;text-align:center;padding:6px 6px 12px;font:12px monospace;overflow-wrap:anywhere}
+a img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+#icons img{padding:27%}#scenes{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}#scenes img{aspect-ratio:1.65;margin-bottom:8px}
+h2{font-size:20px;margin-top:30px}#buildings{grid-template-columns:repeat(3,1fr)}#buildings img{background:center/contain var(--grass)}
+@media(max-width:760px){main{grid-template-columns:1fr}nav{margin-bottom:16px}#buildings a{font-size:10px;padding:3px 1px 9px}}
+
+.farm-art{border-radius:24px;overflow:hidden;box-shadow:0 12px 30px #15203117}
+#map .prop{position:absolute;transform:translate(-50%,-66.35%);pointer-events:none}
+#map .drop{position:absolute;left:48%;top:1%;width:23%;background:#fffbef;border:2px solid #fff;border-radius:33%;box-shadow:0 2px 6px #19233435;overflow:hidden}
+#map .drop img{display:block;position:static;width:100%}
+#map .drop i{display:block;height:4px;background:#89e159}
+#buildings img{filter:saturate(.87) contrast(.96)}
+.note{font-size:13px;line-height:1.5;color:#48576a}
+
+body.gallery{background:var(--ink);color:var(--cream)}
+.gallery small{color:var(--mint)}
+.gallery button,.gallery a{background:var(--panel);color:#e4e9f4}
+.gallery button[aria-pressed=true]{background:var(--accent);color:var(--ink)}
+.gallery .note{color:#bfc6dc}
+.gallery #icons img{filter:brightness(0) invert(1)}
+.gallery main .farm-art{border:1px solid #424d5e}
+.gallery .resources,.gallery .tabs{background:var(--panel)}
+.gallery a:hover{outline:2px solid var(--accent)}
+.gallery #map .drop{left:var(--badge-x,48%)}
+
+#map{background-position:center 73%}
+#map .prop,.slot>img{filter:drop-shadow(0 3px 2px #4356204f)}
+.slot:before{content:"";position:absolute;inset:53% 14% 20%;background:#6273224d;border-radius:50%;filter:blur(4px)}
+.gallery #map .drop{background:#344359;border-color:#fff6e3;width:clamp(31px,9vw,42px);transform:translate(-50%,-50%);box-shadow:0 2px 6px #37270835}
+.gallery .tabs span{font-size:clamp(9px,2.9vw,11px)}
+.gallery .tabs .active{padding:5px 8px}
+</style>
+<body class="farm-art gallery"><header><div><small>ВЕКТОР / ИГРОВАЯ ГРАФИКА</small><h1>Ферма</h1></div><nav aria-label="Уровень построек"></nav></header>
+<main><div><div class="farm-art">
+<div class="resources"></div>
+<div class="landscape" id="map" aria-label="Пример фермы"></div>
+<div class="tabs"></div></div>
+<p class="note">Макет экрана · Ресурсы и ход производства приведены для примера. Управление в игре здесь отключено.</p></div><div><div class="grid" id="buildings"></div><p>Выбери уровень, чтобы сравнить постройки. Нажми на карточку, чтобы открыть исходный файл.</p></div></main>
+<section></section>
+<script type="module">
+const probe=new Image()
+probe.src='tiles/grass.webp'
+const source=await probe.decode().then(()=>'manifest.json',()=>'fallback.json')
+const data=await fetch(source).then(r=>r.json())
+document.body.style.setProperty('--grass','url('+data.tiles.grass+')')
+document.body.style.setProperty('--valley','url('+data.scenes.valley+')')
+const farm=(await fetch('../docs/stage0/state.json').then(r=>r.json())).farm
+function label(path){
+ const name=path.split('/').pop()
+ if(!path.startsWith('buildings/')) return name
+ const [k,n]=name.split('.')[0].split('-')
+ return ({field:'Поле',office:'Офис',mill:'Мельница',dairy:'Молочная ферма',warehouse:'Склад',cheese_factory:'Сыроварня'})[k]+' · '+n
+}
+const card=path=>'<a href="'+path+'"><img alt="" src="'+path+'">'+label(path)+'</a>'
+for(const [group,title] of Object.entries({items:'Товары и награды',tiles:'Участки',decor:'Декор',icons:'Интерфейс',scenes:'Фон, баннеры и Telegram'})){
+ document.querySelector('section').insertAdjacentHTML('beforeend','<h2>'+title+'</h2><div class="grid" id="'+group+'">'+Object.values(data[group]).map(card).join('')+'</div>')
+}
+document.querySelector('.resources').innerHTML=Object.entries({coins:farm.coins,level:'3 ур.',xp:'40 XP',rp:'75 RP'}).map(([k,v])=>'<span><img src="'+data.items[k]+'" alt="">'+v+'</span>').join('')
+document.querySelector('.tabs').innerHTML=Object.entries({farm:'Ферма',market:'Рынок',tournaments:'Турниры',rank:'Рейтинг',profile:'Профиль'}).map(([k,v])=>'<span class="'+(k==='farm'?'active':'')+'"><img src="'+data.icons[k]+'" alt="">'+v+'</span>').join('')
+function draw(n){
+ const map=document.querySelector('#map')
+ map.innerHTML=`<svg viewBox="0 0 360 375" width="100%" height="100%" style="position:absolute" aria-hidden="true">
+ <path d="M-20 305Q40 315 115 251T235 203T385 140M181 219Q113 146 86 122T-10 110M221 210Q245 264 365 306" fill="none" stroke="#dec184" stroke-width="16"/>
+ <path d="M-20 305Q40 315 115 251T235 203T385 140M181 219Q113 146 86 122T-10 110M221 210Q245 264 365 306" fill="none" stroke="#f4d395" stroke-width="12"/>
+ </svg>`
+ for(const [name,x,y,w] of [['tractor',19,32,28],['hay',6,32,17],['sunflowers',84,21,24],['pine',69,17,31],['pine',76,18,20],['fence',77,85,31],['fence',91,92,31],['fence',10,66,29],['sunflowers',13,86,24]]){
+  map.insertAdjacentHTML('beforeend','<img class="prop" alt="" src="'+data.decor[name]+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%">')
+ }
+ document.querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',i+1===n))
+ document.querySelector('#buildings').innerHTML=Object.entries(data.buildings).filter(([k])=>k.endsWith('-'+n)).map(([,path])=>card(path)).join('')
+ // Display coordinates for artwork only, unrelated to saved server slots.
+ const layout=[
+  ['mill',45,30,35,15,24], ['field',76,38,33,76,15],
+  ['office',47,52,40], ['dairy',23,58,45,14,24],
+  ['warehouse',77,65,39], ['cheese_factory',45,84,37,11,30]
+ ]
+ for(const [kind,x,y,width,bx,by] of layout){
+  if(n===1&&!farm.buildings.some(b=>b.kind===kind))continue
+  const cell=document.createElement('div')
+  cell.className='slot'
+  cell.style.cssText='left:'+x+'%;top:'+y+'%;width:'+width+'%;z-index:'+y
+  cell.innerHTML='<img alt="'+kind+'" src="'+data.buildings[kind+'-'+n]+'">'
+  const output={field:'wheat',mill:'flour',dairy:'milk',cheese_factory:'cheese'}[kind]
+  if(output){
+   cell.style.setProperty('--badge-x',bx+'%')
+   cell.insertAdjacentHTML('beforeend','<div class="drop" style="top:'+by+'%"><img alt="'+output+'" src="'+data.items[output]+'"><i style="width:'+y+'%"></i></div>')
+  }
+  map.append(cell)
+ }
+}
+for(let n=1;n<=5;n++){
+ const button=document.createElement('button')
+ button.textContent='Ур. '+n
+ button.onclick=()=>draw(n)
+ document.querySelector('nav').append(button)
+}
+draw(1)
+</script></html>
