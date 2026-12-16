@@ -10,6 +10,12 @@ function farmMap(s,ticket){
  panel.append(menu)
  const stock=document.createElement('div')
  stock.className='stock'
+ stock.setAttribute('role','button')
+ stock.tabIndex=0
+ stock.onclick=()=>show('state',{},1)
+ stock.onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();stock.click()}
+ }
  const bar=document.createElement('progress')
  bar.max=f.capacity
  bar.setAttribute('aria-label','Заполнение склада')
@@ -26,7 +32,10 @@ function farmMap(s,ticket){
  let pauses
  function updateStock(){
   bar.value=Object.values(f.inventory).reduce((a,b)=>a+b,0)
-  amount.textContent='Склад '+bar.value+'/'+f.capacity
+  amount.textContent=bar.value===f.capacity?'Склад полон':'Склад '+bar.value+'/'+f.capacity
+  stock.setAttribute('aria-label',amount.textContent+' · '+bar.value+' из '+f.capacity+' · На рынок')
+  stock.classList.toggle('full',bar.value===f.capacity)
+  stock.title='Открыть рынок'
   pauses=preview(f)
   canvas.setAttribute('aria-label',['Карта фермы',...ordered.filter(b=>output[b.kind]).map(title)].join('. '))
  }
@@ -36,7 +45,7 @@ function farmMap(s,ticket){
  async function tick(){
   if(ticket!==screen||document.hidden||syncing)return
   const left=Math.max(0,Math.ceil(f.cycleSeconds-elapsed()))
-  status.textContent=left?'Цикл · '+left+' с':'Обновление…'
+  status.textContent=stock.classList.contains('full')?'На рынок →':left?'Цикл · '+left+' с':'Обновление…'
   if(performance.now()<retry){status.textContent='Нет связи';return}
   if(left){draw();return}
   syncing=true
@@ -57,7 +66,7 @@ function farmMap(s,ticket){
    rewardLink(next)
    updateStock()
    if(selected)select(selected)
-   status.textContent='Цикл · '+(f.cycleSeconds-(s.serverTime-f.lastCycleAt))+' с'
+   status.textContent=stock.classList.contains('full')?'На рынок →':'Цикл · '+(f.cycleSeconds-(s.serverTime-f.lastCycleAt))+' с'
    draw()
   }catch{
    retry=performance.now()+5000
@@ -108,10 +117,20 @@ function farmMap(s,ticket){
   c.save()
   c.translate(x,y-b.width*19-10*scale)
   c.scale(scale,scale)
-  c.fillStyle='#344359';c.beginPath();c.roundRect(-14,-14,28,30,9);c.fill()
   if(pause){
-   c.fillStyle='#fffbe9';c.fillRect(-6,-6,4,13);c.fillRect(2,-6,4,13)
+   const reason=pauses.get(b.id)
+   const full=reason==='Нет места на складе'
+   const icon=full?graphics.path('extras','storage-box'):graphics.path('items',b.kind==='mill'?'wheat':'milk')
+   const img=reason==='Остановлено'?null:graphics.image(icon,redraw)
+   c.fillStyle='#ffcf56';c.beginPath();c.roundRect(-14,-14,28,28,8);c.fill()
+   if(img)c.drawImage(img,-12,-12,24,24)
+   if(!img || !full){
+    c.fillStyle='#52360e'
+    if(img){c.translate(10,9);c.beginPath();c.arc(0,0,9,0,Math.PI*2);c.fill();c.scale(.65,.65);c.fillStyle='#fff9e7'}
+    c.fillRect(-6,-6,4,12);c.fillRect(2,-6,4,12)
+   }
   }else{
+   c.fillStyle='#184737';c.beginPath();c.roundRect(-14,-14,28,30,9);c.fill()
    const img=graphics.image(graphics.path('items',product),redraw)
    if(img)c.drawImage(img,-11,-12,22,22)
    c.fillStyle='#89e159';c.fillRect(-10,10,20*Math.min(1,Math.max(0,elapsed()/f.cycleSeconds)),3)

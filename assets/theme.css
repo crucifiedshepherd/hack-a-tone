@@ -159,3 +159,36 @@ body[data-tab]:not(:has(.land)) #returnFarm{
 .farm-art .banner.market{background:#205642}
 body[data-tab=team] article input{width:100%;padding:12px;border:1px solid #b2bfaa;font-size:16px;border-radius:10px}
 body[data-tab=team] article button{background:#185540;color:white;text-align:center;margin-bottom:0}
+
+/* Warehouse and action prompts */
+.farm-art {font-variant-numeric:tabular-nums}
+.farm-art .stock{cursor:pointer;grid-template-columns:32px minmax(0,1fr);justify-items:start}
+.stock progress{width:100%}
+.stock.full{background:#ffcf56;color:#403015}
+.stock.full progress{accent-color:#184737}
+.stock.full span:last-child{font-size:11px}
+.farm-dialog{width:min(360px,92vw);padding:20px;border:0;border-radius:20px;background:#fff9e7;color:var(--ink);max-height:90dvh}
+.farm-dialog::backdrop{background:#10261fc0}
+.farm-dialog p{font-size:15px;line-height:1.45;margin:12px 0;color:#304d40}
+.farm-art .farm-dialog button{text-align:center;margin:8px 0 0;width:100%}
+.farm-art :focus-visible{outline:3px solid #176040;outline-offset:2px;box-shadow:0 0 0 2px white}
+.farm-art main article{padding:16px;border-radius:16px;border-color:#263e301a}
+.farm-art main h1,.farm-art main h2,.farm-art button,.farm-art strong{font-weight:600}
+.farm-art main:not(:has(.land)) button:not(#returnFarm){border-radius:12px;box-shadow:none;padding-block:12px}
+.farm-art main:not(:has(.land)) .link{margin:8px 0;padding:8px 12px}
+.farm-art .link img{width:40px}
+.farm-art .switch{gap:4px}
+.farm-art main:not(:has(.land)) .switch button{border-radius:12px}
+.farm-art .quantity button:disabled{opacity:1;color:#465943;background:#e5e9dd}
+.farm-art .summary h2{background:#184737}
+@media (hover:hover){
+ .farm-art main:not(:has(.land)) button:enabled:hover,.farm-dialog button:hover{outline:2px solid #346044}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes revealFarm {from{opacity:0;translate:0 4px}}
+ .farm-dialog[open],.farm-art .tools.catalog,.farm-art .stock.full{animation:revealFarm .16s ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+ .farm-art button{transition:none}
+ .farm-art button:active{transform:none}
+}
