@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>РСХБ Play · Ферма</title>
+<style>
+body{background:#eef4e6;color:#123e31;font:17px system-ui;margin:0}main{max-width:440px;margin:auto;padding:36px 22px}
+header{background:#124d3b;color:white;padding:25px;border-radius:26px}small{color:#d5ee92;letter-spacing:2px}
+h1{margin:28px 0 0;font-size:34px}p{line-height:1.55}button{display:block;width:100%;margin:12px 0;border:none;text-align:left;background:white;color:#124d3b;border-radius:16px;padding:18px;font:600 17px system-ui}button:active{background:#dbef98}
+</style>
+<main><header><small>РСХБ PLAY · ТЕСТ</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+const app=window.Telegram?.WebApp, info=document.querySelector('#info'), panel=document.querySelector('section')
+app?.ready()
+async function api(name,input={}){
+ const r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':app.initData},body:JSON.stringify(input)})
+ if(!r.ok) throw Error()
+ return r.json()
+}
+function line(text,action){
+ const el=document.createElement(action?'button':'p')
+ el.textContent=text
+ if(action)el.onclick=action
+ panel.append(el)
+}
+async function show(choice){
+ panel.replaceChildren()
+ if(!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
+ try{
+ const s=await (choice?api('profile',{universityId:choice}):api('state'))
+ const list=await api('universities')
+ info.textContent=s.player.nickname+' · '+s.farm.coins+' монет · '+s.player.points+' RP'
+ if(!s.player.universityId){
+ line('Выбери вуз. После подтверждения изменить выбор нельзя.')
+ for(const u of list)line(u.name,()=>{if(confirm('Сохранить выбор «'+u.name+'»?'))show(u.id)})
+ }else{
+ line(list.find(u=>u.id===s.player.universityId)?.name)
+ line('Ферма сохранена. Открыто участков: '+s.farm.openSlots.length+' из 9.')
+ for(const b of s.farm.buildings)line(({office:'Офис',field:'Поле',warehouse:'Склад'}[b.kind]||b.kind)+' · уровень '+b.level)
+ }
+ }catch{info.textContent='Не удалось загрузить ферму. Закрой приложение и открой его заново через Telegram.'}
+}
+show()
+</script></html>

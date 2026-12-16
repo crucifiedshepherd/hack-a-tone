@@ -1,6 +1,6 @@
 # Этап 0 · Idle Tycoon и онлайн-квиз
 
-[Сервер Telegram Serverless](../../server/README.md) — актуальная интеграция state, profile, universities. Схема tgcloud/schema.js имеет приоритет над черновиком SQLite и прежним HTTP API.
+[Сервер на Mac](../../server/README.md) — актуальная интеграция state, profile, universities. Сейчас используем POST /api/* и SQLite в server/mac/server.js. Serverless в листе ожидания.
 
 [Правила игры и границы MVP](../TYCOON.md). Ниже предложены технические решения для согласования. Прежняя пошаговая модель отменена.
 

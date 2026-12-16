@@ -1,6 +1,6 @@
 # «Вектор 2026» · Telegram Mini App
 
-[Сервер Telegram Serverless](server/README.md) — актуальная интеграция state, profile, universities. Схема tgcloud/schema.js имеет приоритет над черновиком SQLite и прежним HTTP API.
+[Сервер на Mac](server/README.md) — актуальная интеграция state, profile, universities. Сейчас используем POST /api/* и SQLite в server/mac/server.js. Serverless в листе ожидания.
 
 [Этап 0](docs/stage0/README.md) — проект API, схемы SQLite и первые задачи. Рабочая механика — [Idle Tycoon](docs/TYCOON.md). Баланс уточняем.
 

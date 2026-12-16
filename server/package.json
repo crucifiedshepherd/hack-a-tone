@@ -1,1 +1,1 @@
-{"name":"vector-server","private":true,"type":"module","scripts":{"test":"node --test","dev":"node dev/local.js"},"devDependencies":{"@tgcloud/cli":"^0.3.0"}}
+{"name":"vector-server","private":true,"type":"module","scripts":{"test":"node --test","dev":"node dev/local.js","start":"node mac/server.js"},"devDependencies":{"@tgcloud/cli":"^0.3.0"}}
