@@ -103,91 +103,10 @@ function farmMap(s,ticket){
   c.drawImage(img,x-size/2,y-size*255/384,size,size)
   return true
  }
- // Left, front and right foundation corners in the original 512px artwork.
- const foundations={
-  office:[[116,388,265,420,402,378],[104,380,266,412,410,354]],
-  warehouse:[[116,395,300,430,402,374],[108,388,289,424,406,361]],
-  dairy:[[94,384,262,455,409,364]],
-  cheese_factory:[[100,390,285,430,407,358]]
- }
- // Cache the fitted base once per sprite. The roof keeps its original pitch.
- const fitted=new Map()
- function fitWalls(img,corners){
-  if(fitted.has(img))return fitted.get(img)
-  const [left,ly,front,fy,right,ry]=corners
-  const face=(right-left)/2
-  const surface=document.createElement('canvas')
-  surface.width=512;surface.height=512
-  const ctx=surface.getContext('2d')
-  const seam=300
-  ctx.drawImage(img,0,0,512,seam,0,0,512,seam)
-  for(let u=0;u<512;u++){
-   const t=Math.min(1,Math.abs(u-front)/(u<front?front-left:right-front))
-   const base=fy+t*((u<front?ly:ry)-fy)
-   const height=(fy-t*face/2-seam)/(base-seam)
-   ctx.drawImage(img,u,seam,1,512-seam,u,seam,1,(512-seam)*height)
-  }
-  fitted.set(img,surface)
-  return surface
- }
  function paint(b){
-  const [x,y]=center(b),src=graphics.sprite(b)
-  const corners=foundations[b.kind]
-  if(!corners){
-   const size=b.width===1?(b.kind==='tree'?56:36):b.width*40
-   if(!picture(src,x,y,size))fallback(b)
-   return
-  }
-  const img=graphics.image(src,redraw)
-  if(!img)return fallback(b)
-  const points=corners[b.level-1]||corners.at(-1)
-  const [left,,front,fy,right]=points
-  const surface=fitWalls(img,points)
-  const half=b.width*14
-  const vertical=2*half/(right-left)
-  const top=y+half/2-fy*vertical
-  const start=x-front*half/(front-left)
-  c.drawImage(surface,0,0,front,512,start,top,x-start,512*vertical)
-  c.drawImage(surface,front,0,512-front,512,x,top,(512-front)*half/(right-front),512*vertical)
- }
- function meadow(){
-  const grass=graphics.image(graphics.path('tiles','grass'),redraw)
-  if(!grass)return
-  const r=f.landSize*16
-  c.save()
-  tile(min,min,f.landSize,'#8dc94b33')
-  c.clip()
-  // Overscan just the grassy face, excluding the brown sides of the tile.
-  const scale=r/145
-  c.globalAlpha=.4
-  c.drawImage(grass,-192*scale,-258*scale*.9,384*scale,384*scale*.9)
-  c.restore()
- }
- function outskirts(){
-  const far=40-min
-  const props=[
-   ['decor','tractor',min-1,20,45],['decor','hay',min-1,22,32],
-   ['extras','well',18,min-1,34],['extras','scarecrow',min-1,24,32],
-   ['extras','apple-tree',far+1,18,54],['extras','beehive',far+1,20,28],
-   ['extras','wheelbarrow',24,far+1,30],['landscape','bed-1',17,far+1,34]
-  ]
-  for(let i=min-3;i<=far+3;i+=3){
-   for(const [x,y] of [[min-5,i],[i,min-5],[far+5,i],[i,far+5]]){
-    const seed=Math.abs(13*x*x+7*y+31*x*y)
-    if(seed%7===0)continue
-    const u=x+seed%5-2,v=y+Math.floor(seed/7)%5-2
-    props.push(['landscape','fir-'+(1+seed%5),u,v,52+seed%34])
-    if(seed%3)props.push(['landscape','shrub-2',u+1,v+1,36])
-    if(seed%4<2)props.push(['landscape','fir-1',u-1.6,v+.3,48])
-   }
-  }
-  for(const [group,key,x,y,size] of props.sort((a,b)=>a[2]+a[3]-b[2]-b[3])){
-   const [u,v]=iso(x,y)
-   if(Math.abs(camera.x+u*camera.z)>canvas.clientWidth/2+size*camera.z ||
-      Math.abs(camera.y+v*camera.z)>canvas.clientHeight/2+size*camera.z)continue
-   oval(u,v,size*.24,size*.08,'#35501b33')
-   picture(graphics.path(group,key),u,v-size*.14,size)
-  }
+  const [x,y]=center(b)
+  const size=b.width===1?(b.kind==='tree'?70:40):b.width*40
+  if(!picture(graphics.sprite(b),x,y,size))fallback(b)
  }
  function badge(b){
   const product=output[b.kind]
@@ -276,8 +195,20 @@ function farmMap(s,ticket){
     c.restore()
    }
   }else tile(0,0,40,'#8bc65f')
-  meadow()
-  outskirts()
+  if(!proposal){
+   for(const [group,key,x,y,size] of [
+    ['decor','tractor',12,20,82],['decor','hay',12,22,50],
+    ['decor','bush',24,28,55],['decor','sunflowers',25,20,54],
+    ['landscape','fir-1',11,17,75],['landscape','fir-3',27,11,70],
+    ['landscape','stone-1',11,24,45],['landscape','shrub-2',27,26,48],
+    ['landscape','bed-1',17,28,48],['extras','apple-tree',28,18,70],
+    ['extras','well',18,11,58],['extras','scarecrow',12,25,55],
+    ['extras','wheelbarrow',26,28,50],['extras','beehive',27,23,48],
+   ]){
+    const outside=f.buildings.every(b=>x<b.x-1||x>b.x+b.width+1||y<b.y-1||y>b.y+b.height+1)
+    if(outside)picture(graphics.path(group,key),...iso(x,y),size)
+   }
+  }
   if(proposal){
    c.save();c.strokeStyle='#fff9cd';tile(min,min,f.landSize,'#ffffff08');c.stroke();c.restore()
    for(let x=min;x<40-min;x++)for(let y=min;y<40-min;y++)tile(x,y,.94,'#ffffff2b')
@@ -416,12 +347,11 @@ function farmMap(s,ticket){
   const hit=f.buildings.find(b=>x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height)
   if(hit)return select(hit)
   {
-   const pointer=[...f.buildings].sort((a,b)=>center(b)[1]-center(a)[1]).find(b=>{
+   const pointer=f.buildings.find(b=>{
     const [x,y]=center(b)
     const dx=e.offsetX-canvas.clientWidth/2-camera.x-x*camera.z
     const dy=e.offsetY-canvas.clientHeight/2-camera.y-y*camera.z
     return (output[b.kind] && Math.abs(dx)<16 && Math.abs(dy+b.width*19*camera.z+10*Math.min(1,camera.z))<16) ||
-      (Math.abs(dx)+2*Math.abs(dy)<b.width*16*camera.z) ||
       (Math.abs(dx)<b.width*11*camera.z && dy<0 && dy>-b.width*18*camera.z)
    })
    if(pointer)return select(pointer)
