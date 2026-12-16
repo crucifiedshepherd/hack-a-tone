@@ -51,7 +51,9 @@ function farmMap(s,ticket){
    Object.assign(f,next.farm)
    s.serverTime=next.serverTime
    clock=performance.now()
+   s.progression=next.progression
    resources(next)
+   rewardLink(next)
    updateStock()
    if(selected)select(selected)
    status.textContent='Цикл · '+(f.cycleSeconds-(s.serverTime-f.lastCycleAt))+' с'
@@ -233,7 +235,9 @@ function farmMap(s,ticket){
   desc.className='description';desc.textContent=title(b)
   menu.append(desc)
   const cost=s.upgradePrices[b.id]
-  if(cost!=null)btn(labels[b.kind]+' ↑ '+cost,()=>show('farm/upgrade',{version,id:b.id}),cost>f.coins)
+  const required=(b.kind==='office'?s.progression.officeAt:s.progression.upgradeAt)[b.level]
+  const locked=s.progression.level<required
+  if(cost!=null)btn(locked?'С уровня '+required:labels[b.kind]+' ↑ '+cost,()=>show('farm/upgrade',{version,id:b.id}),locked||cost>f.coins)
   btn('Переместить',()=>place(b))
   if(['mill','cheese_factory'].includes(b.kind))btn(b.enabled?'Остановить':'Запустить',()=>show('farm/toggle',{version,id:b.id,enabled:!b.enabled}))
   btn('Закрыть',home)

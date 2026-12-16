@@ -30,7 +30,7 @@ npm test
 | Начать новую сессию Codex | [AGENTS.md](AGENTS.md) · [Роли, готовность и риски](docs/STATUS.md) |
 | Разобраться в продукте и защите | [Концепция](docs/CONCEPT.md) · [Сценарий демонстрации](docs/DEMO.md) |
 | Подключить клиент | [Пять экранов](docs/INTERFACE.md) · [Игровой API](docs/API.md) · [Пример состояния](docs/stage0/state.json) |
-| Развивать ферму | [Размещение и карта](docs/MAP.md) · [Экономика](docs/TYCOON.md) |
+| Развивать ферму | [Размещение и карта](docs/MAP.md) · [Экономика](docs/TYCOON.md) · [Уровни, награды и престиж](docs/PROGRESSION.md) |
 | Менять сервер или БД | [Архитектура и таблицы](docs/ARCHITECTURE.md) · [Схема SQLite](docs/schema.sql) |
 | Настроить соревнования | [Квизы, кейсы, команды и RP](docs/TOURNAMENTS.md) · [Панель организатора](server/README.md#организатор) |
 

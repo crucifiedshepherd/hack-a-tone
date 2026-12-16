@@ -1,3 +1,4 @@
+import { threshold } from '../mac/progress.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -255,6 +256,7 @@ test('an occupied footprint blocks construction', () => {
 
 test('maximum land covers cells 4 through 35 on both axes', () => {
   const farm = newFarm(0)
+  farm.xp = threshold(40)
   farm.coins = 5000
   const id = idOf(farm, 'office')
   for (const size of [20, 24, 28, 32]) {

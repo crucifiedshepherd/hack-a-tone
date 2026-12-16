@@ -81,6 +81,13 @@ section>input[type=range]{accent-color:var(--accent);height:24px;padding:0}
 main{padding-bottom:calc(94px + env(safe-area-inset-bottom))}
 nav{bottom:0}
 @media(min-width:650px){.land{height:clamp(265px,calc(100dvh - 314px),660px)}}
+.reward-head{background:linear-gradient(125deg,#174d43,#22293a)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}
+.week button{padding:10px 0;font-size:14px;text-align:center;margin:0;border-radius:10px}
+.rewards-link{font-size:13px;text-align:center;margin:5px 0;padding:9px;border-radius:12px}
+.rewards-link+.banner{margin-top:5px}
+section:has(.rewards-link) .land{height:clamp(225px,calc(100dvh - 423px - env(safe-area-inset-bottom)),650px)}
+article small+small{margin-top:6px}
 </style>
 <body class="farm-art"><main><header><small>РСХБ PLAY</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><nav></nav>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -194,6 +201,7 @@ function renderProfile(s){
  row(profile,'Личное место','№ '+p.rank)
  row(profile,'Офис · ур. '+f.buildings.find(b=>b.kind==='office').level,'Земля '+f.landSize+'×'+f.landSize)
  line('Моя команда',()=>teamPage())
+ line('Развитие и награды',()=>show('state',{},5))
  const stats=block('Мои личные квизы')
  row(stats,'Участие / пройдены полностью',t.played+' / '+t.completed)
  row(stats,'Победы',t.wins)
@@ -235,6 +243,7 @@ function ratings(data,index=0){
  if(teams){
   note(card,'Очки командных кейсов учитываются отдельно от личного рейтинга.')
   line('Моя команда',()=>teamPage())
+ line('Развитие и награды',()=>show('state',{},5))
  }
  const entries=teams?data.teams:schools?data.schools:data.personal
  if(!entries.length)row(card,'Пока нет участников','')
@@ -261,6 +270,7 @@ async function cases(path='cases',input={},selected=null){
   line('Обновить список кейсов',()=>cases())
  }
  line('Моя команда',()=>teamPage())
+ line('Развитие и награды',()=>show('state',{},5))
  line('Открыть личный квиз',()=>tournament())
 }
 function renderCase(e,team,ticket){
@@ -424,16 +434,24 @@ function resources(s){
  const f=s.farm
  info.replaceChildren()
  info.className='resources'
- for(const [key,value] of Object.entries({coins:f.coins,level:f.buildings.find(b=>b.kind==='office').level+' ур.',xp:f.xp+' XP',rp:s.player.points+' RP'})){
+ for(const [key,value] of Object.entries({coins:f.coins,level:(s.progression?.level??1)+' ур.',xp:f.xp+' XP',rp:s.player.points+' RP'})){
   const item=document.createElement('span')
   item.textContent=value
-  item.title={coins:'Монеты',level:'Уровень офиса',xp:'Опыт',rp:'Личные очки рейтинга'}[key]
+  item.title={coins:'Монеты',level:'Уровень игрока',xp:'Опыт',rp:'Личные очки рейтинга'}[key]
   graphics.icon(item,'items',key)
   info.append(item)
  }
 }
+function rewardLink(s){
+ const link=panel.querySelector('.rewards-link')
+ if(!link)return
+ const ready=rewardsAvailable(s)
+ link.classList.toggle('primary',ready)
+ const left=s.farm.progress.boostUntil-s.serverTime
+ link.textContent=(ready?'Забрать награды':'Развитие и награды')+' · серия '+s.farm.progress.streak+' дн.'+(left>0?' · ×'+s.progression.boostFactor+' '+Math.ceil(left/60)+' мин':'')
+}
 async function show(name='state',input={},tab=0){
- const ticket=reset(tabs[tab])
+ const ticket=reset(tabs[tab]||'Развитие и награды')
  if(!demo&&!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
  line('Обновляем ферму…')
  try{
@@ -451,7 +469,9 @@ async function show(name='state',input={},tab=0){
   }
   const report=rememberFarm(s)
   if(invite){const code=invite;invite=null;return teamPage("team",{code})}
-  nav(tab)
+  nav(tab===5?4:tab)
+  if(s.awardedRP)line('Достижение · +'+s.awardedRP+' RP')
+  if(tab===5){renderRewards(s);window.scrollTo(0,0);return}
   const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
   if(tab===4){
    renderProfile(s)
@@ -474,6 +494,9 @@ async function show(name='state',input={},tab=0){
     }
    }
   }else{
+   line('',()=>show('state',{},5))
+   panel.lastChild.className='rewards-link'
+   rewardLink(s)
    line(s.quiz?s.quiz.title+' · '+({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]+' →':'Расписание турниров →',()=>tournament())
    panel.lastChild.className='banner'
    if(report && report.seconds>=60)renderProduction(report)
@@ -482,11 +505,11 @@ async function show(name='state',input={},tab=0){
  }catch(e){
   if(ticket!==screen)return
   panel.replaceChildren()
-  line(({UNAUTHORIZED:'Открой приложение заново через Telegram.',STALE_MARKET:'Период рынка сменился. Проверь цену и подтверди продажу заново.',STALE_VERSION:'Ферма изменилась. Обнови данные и проверь результат.',OCCUPIED:'Место уже занято.',NO_FUNDS:'Не хватает монет.',OUTSIDE_LAND:'Выбери место внутри владений.'})[e.message]||'Обнови ферму, чтобы проверить результат действия.')
+  line(({LEVEL_REQUIRED:'Повысь уровень игрока для улучшения здания.',STORAGE_FULL:'Освободи место на складе. Подарок сохранён.',NO_BOOST:'Нет ускорителей.',NOTHING_TO_COLLECT:'Награды уже получены.',PRESTIGE_LOCKED:'Престиж пока недоступен.',UNAUTHORIZED:'Открой приложение заново через Telegram.',STALE_MARKET:'Период рынка сменился. Проверь цену и подтверди продажу заново.',STALE_VERSION:'Ферма изменилась. Обнови данные и проверь результат.',OCCUPIED:'Место уже занято.',NO_FUNDS:'Не хватает монет.',OUTSIDE_LAND:'Выбери место внутри владений.'})[e.message]||'Обнови ферму, чтобы проверить результат действия.')
   line(tab===1?'Обновить рынок':'Загрузить ферму',()=>show('state',{},tab))
  }
 }
-</script><script src="/map.js"></script><script type="module">
+</script><script src="/rewards.js"></script><script src="/map.js"></script><script type="module">
 await Promise.all([graphics.ready,import('/production.js').then(m=>preview=m.productionPauses).catch(()=>{}),import('/offline.js').then(m=>reports=m).catch(()=>{})])
 show()
 </script></body></html>

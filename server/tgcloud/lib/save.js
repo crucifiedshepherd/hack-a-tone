@@ -13,6 +13,14 @@ export function validateFarm(f) {
   check(f?.mapVersion === 1 && [16, 20, 24, 28, 32].includes(f.landSize), 'map')
   check([f.coins, f.xp, f.version, f.lastCycleAt, f.nextId].every(natural) &&
     f.cycleSeconds === 60, 'counters')
+  if (f.progress !== undefined) {
+    const p = f.progress, d = p?.today
+    check(d && typeof p.season === 'string' && Array.isArray(p.trophies) &&
+      p.trophies.every(natural) && Array.isArray(d.claimed) && d.claimed.every(k => typeof k === 'string') &&
+      [p.visits,p.days,p.streak,p.freezes,p.boosts,p.boostUntil,p.prestige,
+       p.pending?.coins,p.pending?.wheat,p.pending?.milk,d.day,d.xp,d.giftXP,
+       d.used,d.harvest,d.sold,d.processed].every(natural), 'progress')
+  }
   const inv = f.inventory
   check(inv && Object.keys(inv).length === products.length &&
     products.every(p => natural(inv[p])) &&

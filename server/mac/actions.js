@@ -1,3 +1,4 @@
+import {progression,trophies,visit} from './progress.js'
 import {competition} from './cases.js'
 import {teamBoard} from './teams.js'
 import {statistics,schoolBoard} from './stats.js'
@@ -7,7 +8,7 @@ import {quiz} from './quiz.js'
 import {loadSnapshot,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
-export const routes=['/api/cases/try','/api/cases','/api/cases/submit','/api/team','/api/team/create','/api/team/join','/api/team/rotate','/api/team/leave','/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
+export const routes=['/api/cases/try','/api/cases','/api/cases/submit','/api/team','/api/team/create','/api/team/join','/api/team/rotate','/api/team/leave','/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell','/api/farm/collect','/api/farm/boost','/api/farm/prestige']
 // An empty quiz schedule is a successful JSON null response.
 export function responseStatus(result) {
   const error = result?.error
@@ -34,7 +35,7 @@ export async function handle(db,id,now,path,input){
   const error=settleFarm(db,id,now,path,input,state,snapshot.raw)
   if(error) return {error}
   const f=state.farm
-  return {...state,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
+  return {...state,progression:f.progress ? progression(f) : undefined,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
 }
 
 function settleFarm(db,id,now,path,input,state,before){
@@ -42,17 +43,29 @@ function settleFarm(db,id,now,path,input,state,before){
   if(action&&!state.player.universityId) return 'SELECT_UNIVERSITY'
   for(let attempt=0;attempt<2;attempt++){
     const f=state.farm
+    if(state.player.universityId) visit(f,now)
     advance(f,now)
+    let rp=0
     if(action){
-      const error=act(f,path,input??{},state.market)
+      const claimed=f.progress.today.claimed.length
+      const error=act(f,path,input??{},state.market,now)
       if(error) return error
+      if(path==='/api/farm/upgrade'||(path==='/api/farm/build'&&sizes[input.kind]>1)||
+          f.progress.today.claimed.length>claimed) rp=trophies(f)
     }
     const after=JSON.stringify(f)
     if(after===before) return
     validateFarm(f)
-    const result=db.run('UPDATE players SET farm=:after WHERE telegram_id=:id AND farm=:before',
-      {':id':id,':before':before,':after':after})
-    if(result.changes===1) return
+    const result=db.run('UPDATE players SET farm=:after, points=points+:rp WHERE telegram_id=:id AND farm=:before',
+      {':id':id,':before':before,':after':after,':rp':rp})
+    if(result.changes===1){
+      if(rp){
+        const {points,rank}=db.get('SELECT p.points,(SELECT count(*)+1 FROM players WHERE points>p.points) rank FROM players p WHERE p.telegram_id=:id',{':id':id})
+        Object.assign(state.player,{points,rank})
+        state.awardedRP=rp
+      }
+      return
+    }
     if(attempt===1) return 'STALE_VERSION'
 
     // A concurrent tick can change the stored JSON without changing the version.

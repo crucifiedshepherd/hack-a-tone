@@ -15,7 +15,7 @@ export function gameFiles({ demo = false } = {}) {
     if (!type) throw Error('Unsupported asset: ' + path)
     files.set(path, { type, url })
   }
-  for (const script of ['map.js', 'offline.js', 'art.js', 'production.js']) {
+  for (const script of ['rewards.js', 'balance.js', 'map.js', 'offline.js', 'art.js', 'production.js']) {
     register('/' + script, new URL(script, import.meta.url))
   }
   const root = new URL('../../assets/', import.meta.url)

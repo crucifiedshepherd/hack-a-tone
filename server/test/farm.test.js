@@ -19,6 +19,8 @@ test('build, offline production, sale, replay and storage limit',async t=>{
   const sale={product:'flour',period:0,quantity:5,version:1}
   assert.equal((await call(120,'market/sell',sale)).farm.coins,310)
   assert.equal((await call(120,'market/sell',sale)).error,'STALE_VERSION')
+  assert.deepEqual(await call(120,'farm/upgrade',{id:5,version:2}),{error:'LEVEL_REQUIRED'})
+  sql.exec("UPDATE players SET farm=json_set(farm,'$.xp',1100)")
   assert.equal((await call(120,'farm/upgrade',{id:5,version:2})).farm.landSize,20)
   assert.equal((await call(120,'farm/toggle',{id:16,version:3,enabled:false})).farm.buildings.at(-1).enabled,false)
   assert.equal((await call(10000000)).farm.inventory.wheat,100)

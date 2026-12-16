@@ -1,3 +1,4 @@
+import { threshold } from '../mac/progress.js'
 // Run from server/: node dev/balance.js [--json]
 import { gameMemory } from './game-memory.js'
 import { pathToFileURL } from 'node:url'
@@ -140,6 +141,7 @@ export function landReport() {
   const office = farm.buildings.find(b => b.kind === 'office')
   const warehouse = farm.buildings.find(b => b.kind === 'warehouse')
   // Counterfactual capacity benchmark with enough coins for every upgrade.
+  farm.xp = threshold(40)
   farm.coins = 1_000_000
   const startingCoins = farm.coins
   for (;;) {
