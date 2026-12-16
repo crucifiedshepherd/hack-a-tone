@@ -39,7 +39,7 @@
 
 | Экран | Доступно | Ещё требуется |
 |---|---|---|
-| Ферма | `/api/state`, `/api/farm/build`, `/api/farm/upgrade`, `/api/farm/toggle` | Игровые ассеты, анимации, согласованная формула уровня игрока |
+| Ферма | `/api/state`, `/api/farm/build`, `/api/farm/move`, `/api/farm/upgrade`, `/api/farm/toggle` | Игровые ассеты, анимации, согласованная формула уровня игрока |
 | Рынок | `state.farm.inventory`, `state.market`, `/api/market/sell` | Изменение цен и контракты |
 | Турниры | `/api/quiz`, `/api/quiz/start`, `/api/quiz/answer`, `/api/quiz/result` | Кейсы и команды |
 | Рейтинг | `/api/leaderboard`, `state.player.rank` | Командный и вузовский зачёты |

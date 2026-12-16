@@ -6,14 +6,27 @@ body{background:#eef4e6;color:#123e31;font:17px system-ui;margin:0}main{max-widt
 header{background:#124d3b;color:white;padding:25px;border-radius:26px}small{color:#d5ee92;letter-spacing:2px}
 h1{margin:28px 0 0;font-size:34px}p{line-height:1.55}button{display:block;width:100%;margin:12px 0;border:none;text-align:left;background:white;color:#124d3b;border-radius:16px;padding:18px;font:600 17px system-ui}button:active{background:#dbef98}
 
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-.grid button{margin:0;text-align:center;padding:11px 2px;font-size:13px;white-space:pre-line;background:#fff;line-height:1.55}
-.grid button::first-line{font-size:27px}
-.grid button:disabled{background:#e2e8dc;color:#819380}
-button:disabled{opacity:.62}
-h1{margin-top:12px;font-size:28px}header p{margin-bottom:0}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6e8}
+main{max-width:760px;padding:12px 12px 94px}
+header{padding:14px 18px;border-radius:20px}
+h1{font-size:23px;margin:6px 0}
+header p{font-size:14px;margin:0}
+button:disabled{opacity:.55}
+nav{display:flex;position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,760px);background:#fff;padding:6px 2px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px #22452b12}
+nav:empty{display:none}
+nav button,.tools button,.zoom button{font-size:13px;text-align:center;padding:12px 6px;margin:0;border-radius:13px}
+nav button{min-width:0;font-size:clamp(10px,3vw,14px)}
+nav .active,.tools button:first-child{background:#145840;color:#fff}
+.land{position:relative;background:#a0cf72;border-radius:22px;overflow:hidden;height:clamp(245px,calc(100dvh - 322px),650px)}
+canvas{width:100%;height:100%;touch-action:none;display:block}
+.zoom{position:absolute;top:10px;right:10px;width:36px}
+.zoom button{margin-bottom:5px;font-size:19px;padding:7px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tools button{flex:1 1 92px}
+.banner{background:#f8e6a3;padding:10px 14px;font-size:14px;margin:8px 0}
 </style>
-<main><header><small>РСХБ PLAY · ТЕСТ</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main>
+<main><header><small>РСХБ PLAY · ТЕСТ</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><nav></nav>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const app=window.Telegram?.WebApp, info=document.querySelector('#info'), panel=document.querySelector('section')
@@ -30,14 +43,16 @@ function line(text,action){
  panel.append(el)
 }
 const heading=document.querySelector('h1')
-let timer,screen=0
+let timer,screen=0,observer,camera={x:0,y:0,z:1}
 function reset(title){
+ observer?.disconnect()
  clearInterval(timer)
  heading.textContent=title
  panel.replaceChildren()
  return ++screen
 }
 async function tournament(path='quiz',input={}){
+ nav(path==='leaderboard'?3:2)
  const ticket=reset(path==='leaderboard'?'Рейтинг':'Квиз фермы')
  info.textContent='Подключаемся…'
  const start=Date.now()
@@ -76,68 +91,68 @@ async function tournament(path='quiz',input={}){
  }
  line('На ферму',()=>show())
 }
-const labels={office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
+const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
 const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
-async function show(name='state',input={}){
- reset("Моя ферма")
+const tabs=['Ферма','Рынок','Турниры','Рейтинг','Профиль']
+function nav(active){
+ const bar=document.querySelector('nav')
+ bar.replaceChildren()
+ tabs.forEach((text,i)=>{
+  const button=document.createElement('button')
+  button.textContent=text
+  if(i===active)button.className='active'
+  button.onclick=()=>i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)
+  bar.append(button)
+ })
+}
+async function show(name='state',input={},tab=0){
+ const ticket=reset(tabs[tab])
  if(!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
  line('Обновляем ферму…')
  try{
- const s=await api(name,input)
- panel.replaceChildren()
- const f=s.farm, version=f.version
- info.textContent=s.player.nickname+' · '+f.coins+' монет · '+f.xp+' XP · '+s.player.points+' RP'
- if(!s.player.universityId){
- line('Выбери вуз. После подтверждения изменить выбор нельзя.')
- for(const u of s.universities)line(u.name,()=>show('profile',{universityId:u.id}))
- return
- }
- const q=s.quiz
- line(q && q.status!=='finished'?'🏆 Присоединиться к квизу':q?.result?'🏆 Итоги квиза · +'+q.result.points+' RP':'🏆 Квиз · до 100 RP',()=>tournament())
- line('Таблица лидеров · место '+s.player.rank,()=>tournament('leaderboard'))
- const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
- line(s.universities.find(u=>u.id===s.player.universityId)?.name+' · Склад '+used+' / '+f.capacity)
- const grid=document.createElement('div')
- grid.className='grid'
- panel.append(grid)
- const menu=document.createElement('div')
- panel.append(menu)
- function option(text,action,disabled=false){
-  const btn=document.createElement('button')
-  btn.textContent=text
-  btn.onclick=action
-  btn.disabled=disabled
-  menu.append(btn)
- }
- for(let slot=0;slot<9;slot++){
-  const b=f.buildings.find(x=>x.slot===slot)
-  const cell=document.createElement('button')
-  cell.disabled=!f.openSlots.includes(slot)
-  cell.textContent=b?labels[b.kind].replace(' ','\n')+' · '+b.level:cell.disabled?'🔒\nЗакрыто':'＋\nПостроить'
-  cell.onclick=()=>{
-   menu.replaceChildren()
-   if(!b){
-    for(const [kind,cost] of Object.entries(s.buildPrices))
-     option(labels[kind]+' · '+cost+' монет',()=>show('farm/build',{version,slot,kind}),cost>f.coins)
-   }else{
-    const cost=s.upgradePrices[slot]
-    option(labels[b.kind]+(cost?' · Улучшить за '+cost:' · Максимум'),()=>show('farm/upgrade',{version,slot}),!cost||cost>f.coins)
-    if(['mill','cheese_factory'].includes(b.kind))
-     option(b.enabled?'Остановить переработку':'Включить переработку',()=>show('farm/toggle',{version,slot,enabled:!b.enabled}))
-   }
+  const s=await api(name,input)
+  if(ticket!==screen)return
+  panel.replaceChildren()
+  const f=s.farm, version=f.version
+  info.textContent=f.coins+' монет · '+f.xp+' XP · '+s.player.points+' RP'
+  if(!s.player.universityId){
+   line('Выбери вуз. После подтверждения изменить выбор нельзя.')
+   for(const u of s.universities)line(u.name,()=>show('profile',{universityId:u.id}))
+   return
   }
-  grid.append(cell)
- }
- line('Выбери участок для стройки или улучшения. Цикл производства — 1 минута.')
- for(const [product,quantity] of Object.entries(f.inventory)){
-  if(quantity)line(products[product]+' × '+quantity+' · Продать за '+quantity*s.market.prices[product],()=>show('market/sell',{version,product,quantity,period:s.market.period}))
- }
- line('Обновить запасы',()=>show())
+  nav(tab)
+  const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
+  if(tab===4){
+   line(s.player.nickname+' · '+s.universities.find(u=>u.id===s.player.universityId)?.name)
+   line('Место в рейтинге: '+s.player.rank)
+   line('Уровень офиса: '+f.buildings.find(b=>b.kind==='office').level)
+   line('Территория: '+f.landSize+' × '+f.landSize)
+  }else if(tab===1){
+   line('Склад '+used+' / '+f.capacity)
+   for(const [product,quantity] of Object.entries(f.inventory)){
+    const price=s.market.prices[product]
+    line(products[product]+' · '+quantity+' шт. по '+price)
+    if(quantity){
+     const count=document.createElement('input')
+     count.type='range';count.min=1;count.max=quantity;count.value=quantity
+     count.style.width='100%';panel.append(count)
+     line('',()=>show('market/sell',{version,product,quantity:Number(count.value),period:s.market.period},1))
+     const button=panel.lastChild
+     count.oninput=()=>button.textContent='Продать '+count.value+' за '+count.value*price
+     count.oninput()
+    }
+   }
+  }else{
+   line(s.quiz&&s.quiz.status!=='finished'?'Присоединиться к квизу →':'Квиз фермы · до 100 RP →',()=>tournament())
+   panel.lastChild.className='banner'
+   farmMap(s)
+   line('Склад '+used+'/'+f.capacity+' · Земля '+f.landSize+'×'+f.landSize)
+  }
  }catch(e){
+  if(ticket!==screen)return
   panel.replaceChildren()
   line(e.message==='UNAUTHORIZED'?'Открой приложение заново через Telegram.':'Обнови ферму, чтобы проверить результат действия.')
   line('Загрузить ферму',()=>show())
  }
 }
-show()
-</script></html>
+</script><script src="/map.js"></script><script>show()</script></html>

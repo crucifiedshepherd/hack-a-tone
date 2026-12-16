@@ -1,3 +1,4 @@
+import {migrate} from './map.js'
 export const universities = [
   { id: 1, name: 'Финуниверситет' },
   { id: 2, name: 'ВШЭ' },
@@ -6,13 +7,15 @@ export const universities = [
 ]
 
 export function newFarm(now) {
-  return {
+  const farm = {
     coins: 500, xp: 0, version: 0, lastCycleAt: now, cycleSeconds: 60,
     openSlots: [1, 3, 4, 5, 7],
     buildings: [[1, 'field'], [4, 'office'], [5, 'warehouse']]
       .map(([slot, kind]) => ({ slot, kind, level: 1, enabled: true })),
     capacity: 100, inventory: { wheat: 0, milk: 0, flour: 0, cheese: 0 }
   }
+  migrate(farm)
+  return farm
 }
 
 export async function loadState(db, ctx, now, selection) {

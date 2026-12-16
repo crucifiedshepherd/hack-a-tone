@@ -1,12 +1,12 @@
 # Сервер на Mac · @rshb_play_bot
 
-[Открытая карта](../docs/MAP.md) — мультяшная изометрия, свободная расстановка по скрытой сетке, расширение земли, стартовый и покупной декор. Сетка 3×3 и slot остаются в текущем прототипе до перехода на координаты.
+[Открытая карта](../docs/MAP.md) — мультяшная изометрия, свободная расстановка по скрытой сетке, расширение земли, стартовый и покупной декор. Сохранения старой сетки 3×3 автоматически переходят на координаты при загрузке. Используем id объекта, x и y.
 
 [Структура Mini App](../docs/INTERFACE.md) — пять отдельных экранов с нижней навигацией. Ферма, рынок, турниры, рейтинг и профиль.
 
 Из server/ на Node 24+ выполнить npm ci, npm test, npm start. Сервер слушает 127.0.0.1:38764, БД players.sqlite. Для временного HTTPS в другом терминале можно запустить `ssh -T -o IdentityAgent=none -o IdentityFile=none -o ServerAliveInterval=30 -R 80:127.0.0.1:38764 nokey@localhost.run`. Адрес указать в BotFather для Main Mini App. При смене адреса обновить настройку. Оба процесса и Mac должны оставаться активными. Туннель завершает TLS у провайдера, использовать только для демо.
 
-Для фронтенда POST /api/state, /api/universities и /api/profile с JSON как в локальном режиме. Передавать заголовок X-Telegram-Init-Data со значением Telegram.WebApp.initData. Сервер проверяет подпись Telegram, ID бота и возраст до часа. На 401 переоткрыть Mini App. Запросы к серверу идут с того же домена. Пока на / временный экран входа и выбора вуза. При интеграции заменить его сборкой клиента. Бот не отвечает на /start в этом режиме.
+Для фронтенда POST /api/state, /api/universities и /api/profile с JSON как в локальном режиме. Передавать заголовок X-Telegram-Init-Data со значением Telegram.WebApp.initData. Сервер проверяет подпись Telegram, ID бота и возраст до часа. На 401 переоткрыть Mini App. Запросы к серверу идут с того же домена. На / тестовый клиент с пятью вкладками и картой Canvas. При интеграции заменить его сборкой клиента. Бот не отвечает на /start в этом режиме.
 
 ## Локальный режим без Telegram · не публиковать
 
@@ -39,11 +39,12 @@ const response = await fetch('http://127.0.0.1:8787/api/state', {
 
 ## Первый игровой цикл на Mac и в dev
 
-POST /api/state и /api/profile возвращают также universities, buildPrices (по kind), upgradePrices (по slot). Отдельно запрашивать вузы необязательно. Действия возвращают обновлённое состояние. Для всех действий передавать актуальный farm.version в поле version. При HTTP 409 запросить state заново. Не повторять действия автоматически.
+POST /api/state и /api/profile возвращают также universities, buildPrices (по kind), upgradePrices (по id), sizes (сторона объекта в клетках по kind). Отдельно запрашивать вузы необязательно. Действия возвращают обновлённое состояние. Для всех действий передавать актуальный farm.version в поле version. При HTTP 409 запросить state заново. Не повторять действия автоматически.
 
-- /api/farm/build — slot и kind (field, mill, dairy, cheese_factory).
-- /api/farm/upgrade — slot.
-- /api/farm/toggle — slot переработчика и enabled (boolean).
+- /api/farm/build — x, y и kind (field, mill, dairy, cheese_factory, tree, flowers, fence). Пример `{"version":0,"kind":"mill","x":13,"y":18}`.
+- /api/farm/move — id, x, y. Перемещение бесплатно. Начало владений (40 − landSize) / 2 по каждой оси. Занятое место даёт OCCUPIED, выход за границы — OUTSIDE_LAND.
+- /api/farm/upgrade — id.
+- /api/farm/toggle — id переработчика и enabled (boolean).
 - /api/market/sell — product, quantity, period из market.period.
 
 Расчёт выполняется при обращении к серверу. Обновлять экран вручную или при возврате. Временные чистые функции в mac/farm.js можно заменить модулем Влада через mac/actions.js. Цены пока постоянные. Контракты пока не подключены.

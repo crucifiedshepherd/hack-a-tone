@@ -7,6 +7,7 @@ import {identity} from './auth.js'
 import {universities} from '../tgcloud/lib/profile.js'
 
 const botId = '9254790419'
+const mapScript=readFileSync(new URL('./map.js',import.meta.url))
 const page = readFileSync(new URL('./index.html',import.meta.url))
 const sql = new DatabaseSync(new URL('../players.sqlite',import.meta.url))
 sql.exec('CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY AUTOINCREMENT, telegram_id INTEGER UNIQUE NOT NULL, university_id INTEGER, farm TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0)')
@@ -19,6 +20,10 @@ const db = {
 createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
+  if(req.method==='GET' && req.url==='/map.js'){
+    res.setHeader('Content-Type','text/javascript; charset=utf-8')
+    return res.end(mapScript)
+  }
   if(req.method==='GET' && req.url.split('?')[0]==='/'){
     res.setHeader('Content-Type','text/html; charset=utf-8')
     return res.end(page)
