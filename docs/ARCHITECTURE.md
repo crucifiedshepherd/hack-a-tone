@@ -39,6 +39,7 @@ flowchart LR
 |---|---|
 | [mac/server.js](../server/mac/server.js), [mac/auth.js](../server/mac/auth.js) | Вход из Telegram, ограничение тела, JSON-ответы |
 | [dev/local.js](../server/dev/local.js) | Тестовый HTTP, выбор демо-игрока и фильтр локального Origin |
+| [tgcloud/lib/save.js](../server/tgcloud/lib/save.js), [dev/farm-backup.js](../server/dev/farm-backup.js) | Валидация фермы до расчёта и перед записью, проверка и резервное копирование SQLite |
 | [mac/actions.js](../server/mac/actions.js) | Список маршрутов, диспетчеризация, загрузка и условное сохранение фермы |
 | [tgcloud/lib/profile.js](../server/tgcloud/lib/profile.js), [tgcloud/lib/map.js](../server/tgcloud/lib/map.js) | Регистрация, вузы, начальное состояние, миграция, площадь и пересечения |
 | [mac/public.js](../server/mac/public.js) | Оба режима отдают страницу, клиентские модули, тему, манифесты и графику по точным путям из манифестов |

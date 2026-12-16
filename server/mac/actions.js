@@ -1,9 +1,10 @@
 import {competition} from './cases.js'
 import {teamBoard} from './teams.js'
 import {statistics,schoolBoard} from './stats.js'
-import {migrate,sizes} from '../tgcloud/lib/map.js'
+import {readFarm,validateFarm} from '../tgcloud/lib/save.js'
+import {sizes} from '../tgcloud/lib/map.js'
 import {quiz} from './quiz.js'
-import {loadState,universities} from '../tgcloud/lib/profile.js'
+import {loadSnapshot,universities} from '../tgcloud/lib/profile.js'
 import {act,advance,prices,upgradeCost} from './farm.js'
 
 export const routes=['/api/cases/try','/api/cases','/api/cases/submit','/api/team','/api/team/create','/api/team/join','/api/team/rotate','/api/team/leave','/api/ratings','/api/stats','/api/leaderboard','/api/quiz/answer','/api/quiz/result','/api/quiz','/api/state','/api/profile','/api/universities','/api/farm/build','/api/farm/move','/api/farm/upgrade','/api/farm/toggle','/api/market/sell']
@@ -26,22 +27,21 @@ export async function handle(db,id,now,path,input){
   }
   if(path.startsWith('/api/quiz') || path==='/api/leaderboard') return current
   const choice=path==='/api/profile' ? (input?.universityId??null) : undefined
-  const state=await loadState(db,{initData:{user:{id}}},now,choice)
-  if(state.error) return state
+  const snapshot=await loadSnapshot(db,{initData:{user:{id}}},now,choice)
+  if(snapshot.error) return snapshot
+  const {state}=snapshot
   if(db.sql)db.sql.prepare('INSERT OR REPLACE INTO activity VALUES(?,?)').run(state.player.id,now)
-  const error=settleFarm(db,id,now,path,input,state)
+  const error=settleFarm(db,id,now,path,input,state,snapshot.raw)
   if(error) return {error}
   const f=state.farm
   return {...state,stats:path==='/api/stats'?statistics(db.sql,state.player.id):undefined,quiz:current,universities,sizes,buildPrices:prices,upgradePrices:Object.fromEntries(f.buildings.map(b=>[b.id,upgradeCost(b)]))}
 }
 
-function settleFarm(db,id,now,path,input,state){
+function settleFarm(db,id,now,path,input,state,before){
   const action=!['/api/state','/api/profile','/api/stats'].includes(path)
   if(action&&!state.player.universityId) return 'SELECT_UNIVERSITY'
-  let before=JSON.stringify(state.farm)
   for(let attempt=0;attempt<2;attempt++){
     const f=state.farm
-    migrate(f)
     advance(f,now)
     if(action){
       const error=act(f,path,input??{},state.market)
@@ -49,6 +49,7 @@ function settleFarm(db,id,now,path,input,state){
     }
     const after=JSON.stringify(f)
     if(after===before) return
+    validateFarm(f)
     const result=db.run('UPDATE players SET farm=:after WHERE telegram_id=:id AND farm=:before',
       {':id':id,':before':before,':after':after})
     if(result.changes===1) return
@@ -59,6 +60,6 @@ function settleFarm(db,id,now,path,input,state){
     const row=db.get('SELECT farm FROM players WHERE telegram_id=:id',{':id':id})
     if(!row) return 'STALE_VERSION'
     before=row.farm
-    state.farm=JSON.parse(before)
+    state.farm=readFarm(before)
   }
 }

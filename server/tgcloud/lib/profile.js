@@ -1,3 +1,4 @@
+import {readFarm} from './save.js'
 import {migrate} from './map.js'
 export const universities = [
   { id: 1, name: 'Финуниверситет' },
@@ -19,6 +20,12 @@ export function newFarm(now) {
 }
 
 export async function loadState(db, ctx, now, selection) {
+  const result = await loadSnapshot(db, ctx, now, selection)
+  return result.state ?? result
+}
+
+// Keep the exact pre-migration text for conditional writes, outside the public state.
+export async function loadSnapshot(db, ctx, now, selection) {
   const id = ctx?.initData?.user?.id
   if (!Number.isSafeInteger(id) || id <= 0) return { error: 'UNAUTHORIZED' }
   if (selection !== undefined && !universities.some(u => u.id === selection)) {
@@ -34,23 +41,27 @@ export async function loadState(db, ctx, now, selection) {
       { ...key, ':farm': JSON.stringify(newFarm(now)) })
     row = await read()
   }
+  let farm = readFarm(row.farm)
   if (selection !== undefined && row.university_id == null) {
+    const before = row.farm
     await db.run(
       'UPDATE players SET university_id = :uni WHERE telegram_id = :id AND university_id IS NULL',
       { ...key, ':uni': selection })
     row = await read()
+    if (row.farm !== before) farm = readFarm(row.farm)
   }
   if (selection !== undefined && row.university_id !== selection) {
     return { error: 'UNIVERSITY_ALREADY_SET' }
   }
   const { rank } = await db.get('SELECT COUNT(*) + 1 AS rank FROM players WHERE points > :points',
     { ':points': row.points })
-  return {
+  const state = {
     serverTime: now,
     player: { id: row.id, nickname: 'Игрок ' + row.id, universityId: row.university_id,
       points: row.points, rank },
-    farm: JSON.parse(row.farm),
+    farm,
     quiz: null, contracts: [],
     market: { period: Math.floor(now / 900), prices: { wheat: 5, milk: 8, flour: 12, cheese: 24 } }
   }
+  return { state, raw: row.farm }
 }
