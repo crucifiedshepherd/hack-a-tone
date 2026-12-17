@@ -8,8 +8,7 @@ export function obstruction(x,y,width=1,height=1){
   if(road)return 'ROAD'
 }
 
-export const starter=[['tree',17,17],['tree',22,21],['flowers',20,22],
-    ['fence',13,22],['fence',14,22],['fence',15,22]]
+export const starter=[['tree',17,17],['tree',22,21],['flowers',20,22]]
 
 export function nearSite(site,x,y){
   return x>=site.x-1 && x<site.x+site.width+1 &&

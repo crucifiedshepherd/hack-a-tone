@@ -1,4 +1,4 @@
-function farmMap(s,ticket){
+function farmMap(s,ticket,reopenDecor=false){
  const f=s.farm, version=f.version
  const box=document.createElement('div')
  box.className='land landscape'
@@ -146,9 +146,6 @@ function farmMap(s,ticket){
   if(k==='tree')tree(0,0)
   else if(k==='flowers'){
    for(let i=-1;i<=1;i++){oval(i*6,0,5,4,'#529648');oval(i*6,-4,4,4,i?'#ff6484':'#fff9de')}
-  }else if(k==='fence'){
-   for(let i=-1;i<=1;i++){c.fillStyle='#ad6835';c.fillRect(i*6-2,i*3-11,4,12)}
-   poly('#ffe1a5',[-9,-13],[9,-4],[9,0],[-9,-9])
   }else if(k==='field'){
    poly('#ae743a',[0,-16],[32,0],[0,16],[-32,0])
    for(let i=0;i<5;i++)for(let j=0;j<5;j++){
@@ -510,6 +507,7 @@ function farmMap(s,ticket){
  observer=new ResizeObserver(draw);observer.observe(canvas)
  updateStock()
  home()
+ if(reopenDecor)catalog(true)
  tick()
  timer=setInterval(tick,1000)
 }

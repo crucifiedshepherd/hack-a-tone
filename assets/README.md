@@ -18,7 +18,7 @@
 const root = new URL('/assets/', location.origin)
 const art = await fetch(new URL('manifest.json', root)).then(r => r.json())
 function sprite({kind, level}) {
-  const decor = {tree: 'pine', flowers: 'sunflowers', fence: 'fence'}
+  const decor = {tree: 'pine', flowers: 'sunflowers'}
   const path = art.decor[decor[kind]] ?? art.buildings[kind + '-' + level]
   if (!path) throw Error('Нет графики для ' + kind + '-' + level)
   return new URL(path, root).href
@@ -41,6 +41,6 @@ function sprite({kind, level}) {
 
 Подключите [theme.css](theme.css) и назначьте корневому контейнеру класс farm-art. Все поверхности за пределами карты используйте с фоном var(--ink) или var(--panel), текстом var(--cream). Для активного элемента берите var(--accent) с текстом var(--ink). Палитра адаптирована по [сайту РСХБ в цифре](https://rshbdigital.ru/). Класс landscape применяйте один раз к слою карты. Он слегка смягчает насыщенность. Не накладывайте фильтр повторно на отдельные спрайты.
 
-- В decor находятся pine, bush, fence, tractor, hay, sunflowers. Стога на полях нет. Группы extras и landscape доступны через graphics.path по имени без расширения. Подключение на карту и в магазин выполняется отдельно. Для анимации мельницы понадобится версия здания без встроенных лопастей.
+- В decor находятся pine, bush, tractor, hay, sunflowers. Стога на полях нет. Группы extras и landscape доступны через graphics.path по имени без расширения. Подключение на карту и в магазин выполняется отдельно. Для анимации мельницы понадобится версия здания без встроенных лопастей.
 - Для field, dairy, mill, cheese_factory используйте значки wheat, milk, flour, cheese соответственно. У офиса и склада индикатора выпуска нет. В каталоге ширина полоски и показатели ресурсов демонстрационные.
 - В игре берите длительность из farm.cycleSeconds. Если сервер прислал время в секундах, доля цикла при ответе равна (serverTime − farm.lastCycleAt) / farm.cycleSeconds в пределах от 0 до 1. Между ответами прибавляйте прошедшее время по монотонным часам. При заполнении обновляйте состояние с сервера. Не начисляйте товары на клиенте. Во время паузы, при нехватке сырья или места заменяйте прогресс значком паузы с доступным текстовым объяснением.

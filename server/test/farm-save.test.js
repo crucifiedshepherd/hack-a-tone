@@ -10,6 +10,13 @@ import { InvalidFarm, readFarm } from '../tgcloud/lib/save.js'
 import { audit, makeBackup } from '../dev/farm-backup.js'
 import { gameMemory } from '../dev/game-memory.js'
 
+test('old saves keep progress and object IDs when retired decor is removed', () => {
+  const farm = newFarm(0)
+  const saved = structuredClone(farm)
+  saved.buildings.push({...saved.buildings.find(b => b.kind === 'tree'), id:13, kind:'fence', x:13, y:22})
+  assert.deepEqual(readFarm(JSON.stringify(saved)), farm)
+})
+
 function setup(t) {
   const db = gameMemory()
   t.after(() => db.sql.close())
@@ -110,7 +117,7 @@ test('legacy migration on a SQLite copy preserves progress and assigns decoratio
   assert.deepEqual([player.points, player.universityId], [37, 2])
   assert.deepEqual([farm.coins, farm.xp, farm.version, farm.capacity, farm.landSize], [785,120,9,200,62])
   assert.deepEqual(farm.inventory, legacy.inventory)
-  assert.equal(farm.buildings.length, 10)
+  assert.equal(farm.buildings.length, 7)
   assert.equal(farm.buildings.find(b => b.kind === 'mill').enabled, false)
   assert.equal(copy.sql.prepare('SELECT farm FROM players').get().farm, JSON.stringify(farm))
   copy.sql.close()

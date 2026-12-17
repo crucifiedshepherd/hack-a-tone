@@ -73,36 +73,6 @@
         "height": 1,
         "level": 1,
         "enabled": true
-      },
-      {
-        "id": 13,
-        "kind": "fence",
-        "x": 13,
-        "y": 22,
-        "width": 1,
-        "height": 1,
-        "level": 1,
-        "enabled": true
-      },
-      {
-        "id": 14,
-        "kind": "fence",
-        "x": 14,
-        "y": 22,
-        "width": 1,
-        "height": 1,
-        "level": 1,
-        "enabled": true
-      },
-      {
-        "id": 15,
-        "kind": "fence",
-        "x": 15,
-        "y": 22,
-        "width": 1,
-        "height": 1,
-        "level": 1,
-        "enabled": true
       }
     ],
     "capacity": 100,
@@ -153,8 +123,7 @@
     "dairy": 4,
     "cheese_factory": 3,
     "tree": 1,
-    "flowers": 1,
-    "fence": 1
+    "flowers": 1
   },
   "buildPrices": {
     "field": 100,
@@ -162,8 +131,7 @@
     "mill": 250,
     "cheese_factory": 400,
     "tree": 10,
-    "flowers": 15,
-    "fence": 5
+    "flowers": 15
   },
   "upgradePrices": {
     "2": 150,
@@ -171,9 +139,6 @@
     "6": 150,
     "10": null,
     "11": null,
-    "12": null,
-    "13": null,
-    "14": null,
-    "15": null
+    "12": null
   }
 }

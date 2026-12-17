@@ -66,11 +66,11 @@ test('moving producers cannot change who fills the last warehouse unit', () => {
 test('purchased decor gives no XP and leaves production unchanged', () => {
   const farm = newFarm(0)
   const original = structuredClone(farm)
-  for (const [x, kind] of ['tree', 'flowers', 'fence'].entries()) {
+  for (const [x, kind] of ['tree', 'flowers'].entries()) {
     assert.equal(action(farm, 'farm/build', { kind, x: 12 + x, y: 12 }), undefined)
   }
   assert.equal(farm.xp, original.xp)
-  assert.equal(farm.coins, original.coins - 30)
+  assert.equal(farm.coins, original.coins - 25)
   advance(farm, 125)
   advance(original, 125)
   assert.deepEqual(farm.inventory, original.inventory)

@@ -1,6 +1,6 @@
 import {bounds,landSizes,obstruction,starter,clearsDecor} from './terrain.js'
-export const sizes={office:4,field:2,warehouse:3,mill:3,dairy:4,cheese_factory:3,tree:1,flowers:1,fence:1}
-export const decor={tree:10,flowers:15,fence:5}
+export const sizes={office:4,field:2,warehouse:3,mill:3,dairy:4,cheese_factory:3,tree:1,flowers:1}
+export const decor={tree:10,flowers:15}
 
 export function object(id,kind,x,y){
   return {id,kind,x,y,width:sizes[kind],height:sizes[kind],level:1,enabled:true}

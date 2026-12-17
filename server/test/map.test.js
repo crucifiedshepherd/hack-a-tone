@@ -11,7 +11,7 @@ test('migration handles every old slot and grants decor once',()=>{
  migrate(f)
  assert.deepEqual(f,once)
  assert.equal(f.landSize,100)
- assert.equal(f.buildings.length,15)
+ assert.equal(f.buildings.length,12)
  for(const b of f.buildings)assert.equal(placeError(f,b),undefined)
 })
 test('server controls sizes, cost, coordinates and move rollback',()=>{
@@ -45,8 +45,6 @@ test('placement clears only untouched starter scenery, after validation',()=>{
  assert.equal(run('build',{kind:'tree',x:13,y:14}),undefined)
  assert.equal(run('move',{id:16,x:12,y:14}),'OCCUPIED')
  assert.equal(run('move',{id:16,x:12,y:20}),undefined)
- assert.ok(!f.buildings.some(b=>b.id===13))
- assert.ok(!f.buildings.some(b=>b.id===14))
- assert.ok(f.buildings.some(b=>b.id===15))
+ assert.ok(f.buildings.some(b=>b.id===12))
  assert.ok(f.buildings.some(b=>b.id===17))
 })

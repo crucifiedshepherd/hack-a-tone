@@ -287,3 +287,6 @@ body.farm-art:has(.tools:not(.home)) .zoom{bottom:calc(206px + var(--safe))}
 @media(max-height:540px){
  body.farm-art:has(.tools:not(.home)) .zoom{bottom:auto;top:calc(var(--top) + 60px);right:50%;transform:translateX(50%)}
 }
+.farm-art .tournament-card small{display:block;min-height:36px;overflow-wrap:anywhere;line-height:1.35}
+.farm-art .tournament-card h2{overflow-wrap:anywhere}
+.farm-art .tournament-card button{clear:both;display:block;width:100%;margin:12px 0 0;background:#17543d;color:white;text-align:center;min-height:44px}

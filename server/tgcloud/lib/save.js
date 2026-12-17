@@ -86,6 +86,10 @@ export function readFarm(raw) {
       b?.x>=min && b.y>=min && b.x+b.width<=40-min && b.y+b.height<=40-min), 'bounds')
     farm.landSize=landSizes[oldLevel]
   }
+  // Retire obsolete scenery without renumbering surviving objects.
+  if (farm?.mapVersion === 1 && Array.isArray(farm.buildings)) {
+    farm.buildings = farm.buildings.filter(b => b?.kind !== 'fence')
+  }
   validateFarm(farm)
   return farm
 }

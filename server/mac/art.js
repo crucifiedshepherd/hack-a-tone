@@ -1,7 +1,7 @@
 // The game still works with the Canvas fallback if images cannot be loaded.
 const graphics = (() => {
   const loaded = new Map()
-  const decoration = { tree: 'pine', flowers: 'sunflowers', fence: 'fence' }
+  const decoration = { tree: 'pine', flowers: 'sunflowers' }
   // Local artwork changes must be visible after a normal page reload.
   const revision = location.origin === 'http://127.0.0.1:8787' ? '?demoArt=' + Date.now() : ''
   let manifest

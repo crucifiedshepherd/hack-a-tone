@@ -107,7 +107,7 @@ function line(text,action){
  const el=document.createElement(action?'button':'p')
  el.textContent=text
  if(action)el.onclick=action
- const art={'Открыть турниры':'trophy','Моя команда':'team-case','Развитие и награды':'gift','Кейс-турниры':'team-case','Обновить расписание':'clock','Таблица лидеров':'podium','На ферму':'signpost'}[text]
+ const art={'Открыть турниры':'trophy','Моя команда':'team-case','Развитие и награды':'gift','Кейс-турниры':'team-case','Обновить расписание':'clock','На ферму':'signpost'}[text]
  if(art&&action){el.className='link';graphics.icon(el,'extras',art)}
  panel.append(el)
 }
@@ -120,7 +120,7 @@ function rememberView(key,open){
  const index=trail.findIndex(view=>view.key===key)
  if(index>=0)trail.length=index
  trail.push({key,open})
- document.body.classList.toggle('main-tab',[0,1,4,'quiz','ratings'].includes(key))
+ document.body.classList.toggle('main-tab',[0,1,4,'tournaments','ratings'].includes(key))
  back.textContent=trail.length>2?'‹ Назад':'‹ На ферму'
 }
 function coinWord(value){
@@ -255,7 +255,7 @@ async function teamPage(action='team',input={}){
   info.textContent=({INVALID_NAME:'Введите от 2 до 32 букв, цифр, пробелов или дефисов',NAME_TAKEN:'Это название уже занято',ROSTER_LOCKED:'Раунд уже начался',TEAM_FULL:'Команда заполнена',BAD_INVITE:'Ссылка устарела'})[e.message]||'Проверьте состав команды'
   line('Вернуться к команде',()=>teamPage())
  }
- line('Открыть турниры',()=>tournament())
+ line('Открыть турниры',tournaments)
 }
 function renderProfile(s){
  const {player:p,farm:f,stats:t}=s
@@ -384,6 +384,40 @@ function ratings(data,index=0){
   if(p.rank<=3)graphics.icon(card.lastChild.firstChild,'items','medal-'+p.rank)
  }
 }
+function tournamentCard(title,icon,details,label,open){
+ const card=block(title)
+ card.className='tournament-card'
+ if(icon)graphics.icon(card,'extras',icon)
+ note(card,details)
+ const button=document.createElement('button')
+ button.textContent=label
+ button.onclick=open
+ card.append(button)
+ return card
+}
+function tournaments(){
+ rememberView('tournaments',tournaments)
+ nav(2)
+ const ticket=reset('Турниры')
+ const quiz=tournamentCard('Личный квиз','quiz-cards','Отвечай на вопросы на время.','Открыть квиз',()=>tournament())
+ const tasks=tournamentCard('Кейсы','team-case','Решай задачи один или с командой.','Смотреть кейсы',()=>cases())
+ function status(card,path,describe){
+  api(path,{}).then(data=>{
+   if(ticket===screen)card.querySelector('small').textContent=describe(data)
+  }).catch(()=>{if(ticket===screen)card.querySelector('small').textContent='Не удалось обновить расписание.'})
+ }
+ status(quiz,'quiz',q=>{
+  if(!q)return 'Новый квиз пока не назначен'
+  if(q.status==='live')return 'Идёт сейчас · '+q.title
+  if(q.status==='finished')return 'Завершён · '+q.title
+  return 'Старт '+new Date(q.startsAt*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' МСК · '+q.title
+ })
+ status(tasks,'cases',({events})=>{
+  const open=events.filter(e=>!e.closed&&!e.plan)
+  return open.length?'Доступно задач: '+open.length+' · '+open[0].title:events.length?'Все кейсы · '+events.length:'Новых задач пока нет'
+ })
+ line('Обновить расписание',tournaments)
+}
 async function cases(path='cases',input={},selected=null){
  rememberView('cases',()=>cases())
  nav(2)
@@ -396,15 +430,22 @@ async function cases(path='cases',input={},selected=null){
   const event=events.find(e=>e.id===selected)
   if(event){renderCase(event,team,ticket);return}
   if(!events.length)line('Организатор пока не опубликовал кейсы.')
-  for(const e of events)line((e.qualifying?'Отбор · ':'')+(e.mode==='team'?'Командный':'Личный')+' · '+e.title+' · '+(e.plan?'+'+e.plan.points+' RP':e.closed?'Завершён':'до '+e.maxRP+' RP'),()=>{panel.replaceChildren();renderCase(e,team,ticket)})
+  for(const e of events){
+   const mode=e.mode==='team'?'Командный':'Личный'
+   const status=e.plan?'+'+e.plan.points+' RP':e.closed?'Завершён':'до '+e.maxRP+' RP'
+   tournamentCard(e.title,null,[mode,e.qualifying?'Отбор':'',status].filter(Boolean).join(' · '),
+    e.plan?'Посмотреть результат':e.closed?'Посмотреть кейс':'Открыть кейс',()=>{
+     const next=reset(e.title)
+     renderCase(e,team,next)
+    })
+  }
  }catch(e){
   if(ticket!==screen)return
   info.textContent=({CASE_CLOSED:'Приём закрыт',TEAM_REQUIRED:'Нужно 2–5 участников',CAPTAIN_ONLY:'Сдаёт только капитан',ALREADY_SUBMITTED:'Решение уже принято',BAD_RULES:'Проверьте правила'})[e.message]||'Проверьте статус решения'
   line('Обновить список кейсов',()=>cases())
  }
  line('Моя команда',()=>teamPage())
- line('Развитие и награды',()=>show('state',{},5))
- line('Открыть личный квиз',()=>tournament())
+ line('Все турниры',tournaments)
 }
 function renderCase(e,team,ticket){
  rememberView('case',()=>cases('cases',{},e.id))
@@ -484,7 +525,6 @@ async function tournament(path='quiz',input={}){
  nav(path==='leaderboard'?3:2)
  const ticket=reset(path==='leaderboard'?'Рейтинг':'Личный квиз')
  info.textContent='Подключаемся…'
- let qActive=false
  const start=Date.now()
  try{
   const q=await api(path==='leaderboard'?'ratings':path,path==='leaderboard'?{}:input)
@@ -494,7 +534,7 @@ async function tournament(path='quiz',input={}){
    return
   }else if(!q||q.status==='finished'){
    const r=q?.result
-   heading.textContent=q?.title??'Турниры'
+   heading.textContent=q?.title??'Личный квиз'
    info.textContent=r?'Место '+r.rank+' · +'+r.points+' RP':q?'Квиз завершён':'Ближайший квиз пока не назначен'
    if(q?.qualifying)line('Квиз отбора на чемпионат')
    if(r)line('Верных ответов: '+r.correct+' из '+q.total+'. Бонус за место: '+r.bonus+' RP.')
@@ -503,11 +543,8 @@ async function tournament(path='quiz',input={}){
     graphics.icon(quiz,'extras','quiz-cards')
     note(quiz,'Вопросы на время. Зарабатывай RP для себя и своего вуза.')
    }
-   line('Кейс-турниры',()=>cases())
    line('Обновить расписание',()=>tournament())
-   line('Таблица лидеров',()=>tournament('leaderboard'))
   }else{
-   qActive=true
    heading.textContent=(q.qualifying?'Отбор · ':'')+q.title
    const item=q.question
    if(item){
@@ -529,11 +566,11 @@ async function tournament(path='quiz',input={}){
   info.textContent=e.message==='STALE_QUESTION'?'Время ответа истекло':'Проверь состояние раунда'
   line('Продолжить',()=>tournament())
  }
- if(qActive)line('Кейс-турниры',()=>cases())
+ line('Все турниры',tournaments)
  line('На ферму',()=>show())
  panel.lastChild.classList.add('desktop-return')
 }
-const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',office:'🏡 Главный дом',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
+const labels={tree:'Дерево',flowers:'Клумба',office:'🏡 Главный дом',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
 const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
 const tabs=['Ферма','Рынок','Турниры','Рейтинг','Профиль']
 const sections=document.querySelector('#sections')
@@ -557,7 +594,7 @@ function nav(active){
   button.textContent=text
   graphics.icon(button,i===0?'buildings':'extras',['office-1','market-cart','trophy','podium','scarecrow'][i])
   if(i===active){button.className='active';button.setAttribute('aria-current','page')}
-  button.onclick=()=>{trail.splice(1);return i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)}
+  button.onclick=()=>{trail.splice(1);return i===2?tournaments():i===3?tournament('leaderboard'):show('state',{},i)}
   bar.append(button)
  })
 }
@@ -731,7 +768,7 @@ async function show(name='state',input={},tab=0){
    panel.lastChild.textContent=s.quiz?({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]:'Квизы'
    graphics.icon(panel.lastChild,'extras','quiz-cards')
    if(report && report.seconds>=60)renderProduction(report,f.inventory)
-   farmMap(s,ticket)
+   farmMap(s,ticket,name==='farm/build' && s.sizes[input.kind]===1)
    if(name==='profile'){
     guide()
     document.querySelector('dialog[open]')?.addEventListener('close',()=>{if(ticket===screen)dailyGift(s,true)},{once:true})
