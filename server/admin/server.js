@@ -1,12 +1,13 @@
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
-import {prepareQuiz} from '../mac/quiz.js'
+import {prepareQuiz} from '../src/tournaments/quiz.js'
 import {organize} from './service.js'
+import {adminPort,databaseFile} from '../src/config.js'
 
-const host='127.0.0.1:38765'
+const host='127.0.0.1:'+adminPort
 const html=readFileSync(new URL('./index.html',import.meta.url))
-const sql=new DatabaseSync(new URL(process.argv.includes('--dev')?'../local.sqlite':'../players.sqlite',import.meta.url))
+const sql=new DatabaseSync(databaseFile(process.argv.includes('--dev')))
 if(!sql.prepare("SELECT name FROM sqlite_master WHERE name='players'").get())throw Error('Сначала запустите игровой сервер')
 prepareQuiz(sql)
 createServer(async(req,res)=>{
@@ -27,4 +28,4 @@ createServer(async(req,res)=>{
     const result=organize(sql,Math.floor(Date.now()/1000),JSON.parse(body))
     res.writeHead(result.error?400:200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
   }catch{res.writeHead(400).end('{"error":"INVALID_FORM"}')}
-}).listen(38765,'127.0.0.1',()=>console.log('http://'+host))
+}).listen(adminPort,'127.0.0.1',()=>console.log('http://'+host))

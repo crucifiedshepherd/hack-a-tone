@@ -1,6 +1,6 @@
 # Игровой API
 
-В [mac/actions.js](../server/mac/actions.js) перечислены доступные пути. Все маршруты ниже принимают POST с JSON, пустой запрос — `{}`. В Telegram используйте относительный путь и `X-Telegram-Init-Data`. В dev базовый адрес http://127.0.0.1:8787, второй игрок задаётся суффиксом `?demo=2`. Время в Unix-секундах. Идентификаторы объектов и игроков — числа.
+В [src/api.js](../server/src/api.js) перечислены доступные пути. Все маршруты ниже принимают POST с JSON, пустой запрос — `{}`. В Telegram используйте относительный путь и `X-Telegram-Init-Data`. В dev базовый адрес http://127.0.0.1:8787, второй игрок задаётся суффиксом `?demo=2`. Время в Unix-секундах. Идентификаторы объектов и игроков — числа.
 
 ```js
 async function api(path, body = {}) {
@@ -23,7 +23,7 @@ const state = await api('/api/state')
 
 | Путь | Вход | Результат |
 |---|---|---|
-| `/api/state` | {} | Создаёт игрока при первом входе. [Пример ответа](stage0/state.json) |
+| `/api/state` | {} | Создаёт игрока при первом входе. [Пример ответа](../server/tests/fixtures/state.json) |
 | `/api/universities` | {} | Список id и name. Дублируется в state.universities |
 | `/api/profile` | {"universityId":1} | Полное состояние. Повтор того же выбора разрешён, смена вуза запрещена |
 | `/api/stats` | {} | Состояние и stats с played, completed, wins, answered, correct, accuracy, skills, history |
@@ -44,11 +44,11 @@ const state = await api('/api/state')
 | `/api/farm/toggle` | {"version":3,"id":16,"enabled":false} |
 | `/api/market/sell` | {"version":4,"period":2000000,"product":"flour","quantity":5} |
 
-Каталог получаем из buildPrices и sizes по kind. upgradePrices индексируется по id. Значение null означает, что улучшение недоступно. Условия размещения в [MAP](MAP.md). Продаются wheat, milk, flour, cheese. Перед продажей проверяются целое положительное количество, запасы и период.
+Каталог получаем из buildPrices и sizes по kind. upgradePrices индексируется по id. Значение null означает, что улучшение недоступно. Условия размещения в [MAP](GAMEPLAY.md#map). Продаются wheat, milk, flour, cheese. Перед продажей проверяются целое положительное количество, запасы и период.
 
 ## Развитие и награды
 
-Всего 26 игровых POST-маршрутов. После выбора вуза в ответах с фермой есть [фрагмент состояния](stage0/progression.json) для первого осеннего визита. До выбора вуза этих полей нет.
+Всего 26 игровых POST-маршрутов. После выбора вуза в ответах с фермой есть [фрагмент состояния](../server/tests/fixtures/progression.json) для первого осеннего визита. До выбора вуза этих полей нет.
 
 | Маршрут | Тело | Действие |
 |---|---|---|
@@ -121,7 +121,7 @@ const state = await api('/api/state')
 
 POST `/api/ratings` дополнительно возвращает `championship`. В нём season (title, starts, ends, active, next), rules, participants, qualified (число прошедших), table (топ-50) и me. Строка содержит id, caseRP, quizRP, total, qualified (флаг), rank. У me также есть cases и quizzes, квизы упорядочены по убыванию сезонных RP. До первого результата rank равен null. Общая сумма points не меняется.
 
-Игровые квизы и кейсы содержат флаг qualifying. В POST /manage организатор задаёт config.qualifying при save квиза и qualifying на верхнем уровне при action=case. Значение по умолчанию false. Ошибки OUT_OF_SEASON, WEEK_FULL, MONTH_FULL и SOLO_ONLY отклоняют публикацию. В overview поле championship содержит полную таблицу без me. [Условия](CHAMPIONSHIP.md).
+Игровые квизы и кейсы содержат флаг qualifying. В POST /manage организатор задаёт config.qualifying при save квиза и qualifying на верхнем уровне при action=case. Значение по умолчанию false. Ошибки OUT_OF_SEASON, WEEK_FULL, MONTH_FULL и SOLO_ONLY отклоняют публикацию. В overview поле championship содержит полную таблицу без me. [Условия](TOURNAMENTS.md#championship).
 
 ## Данные профиля
 

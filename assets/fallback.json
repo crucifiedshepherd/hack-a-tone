@@ -33,7 +33,7 @@
   },
   "decor": {
     "bush": "decor/bush.png",
-    "pine": "decor/pine.png",
+    "pine": "landscape/fir-1.png",
     "tractor": "decor/tractor.png",
     "hay": "decor/hay.png",
     "sunflowers": "decor/sunflowers.png"

@@ -1,9 +1,9 @@
-import {championship,checkSlot} from '../mac/championship.js'
-import {publishCase,caseResults,example} from '../mac/cases.js'
-import {schoolBoard} from '../mac/stats.js'
-import {topics} from '../mac/stats.js'
-import {template,settings,finishDue} from '../mac/quiz.js'
-import {universities} from '../tgcloud/lib/profile.js'
+import {championship,checkSlot} from '../src/tournaments/championship.js'
+import {publishCase,caseResults,example} from '../src/tournaments/cases.js'
+import {schoolBoard} from '../src/tournaments/stats.js'
+import {topics} from '../src/tournaments/stats.js'
+import {template,settings,finishDue} from '../src/tournaments/quiz.js'
+import {universities} from '../src/game/profile.js'
 
 function valid(cfg){
   const text=(s,n)=>typeof s==='string' && !!s.trim() && s.length<=n

@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.log
+node_modules/
+.DS_Store
+server/data/
+.tgcloud/
+tgcloud.json

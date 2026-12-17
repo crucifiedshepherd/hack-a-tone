@@ -33,7 +33,7 @@
   },
   "decor": {
     "bush": "decor/bush.webp",
-    "pine": "decor/pine.webp",
+    "pine": "landscape/fir-1.webp",
     "tractor": "decor/tractor.webp",
     "hay": "decor/hay.webp",
     "sunflowers": "decor/sunflowers.webp"

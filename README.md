@@ -2,7 +2,16 @@
 
 «После пар | РСХБ» — рабочее название Telegram Mini App для студенческих сообществ Россельхозбанка. Студент развивает ферму, проходит личные квизы и решает прикладные кейсы один или в команде. Организатор публикует задания и видит результаты в отдельной панели. Тематика соревнований свободная. Пример в проекте — IT-поддержка.
 
-**Начните с [состояния проекта](docs/STATUS.md) и [архитектуры](docs/ARCHITECTURE.md).** Тестовый бот — [@rshb_play_bot](https://t.me/rshb_play_bot). Доступность игры зависит от Mac и временного HTTPS-туннеля.
+**Начните с [состояния проекта](docs/STATUS.md) и [архитектуры](docs/ARCHITECTURE.md).** Тестовый бот — [@rshb_play_bot](https://t.me/rshb_play_bot). Доступность игры зависит от работающего компьютера и временного HTTPS-туннеля.
+
+## Структура
+
+- [client](client/) содержит игровой интерфейс и экраны в pages/.
+- [server/src](server/src/) содержит HTTP API, игровую логику и турниры. Панель организатора находится в [server/admin](server/admin/).
+- [shared](shared/) содержит правила карты, баланс и расчёт производства для браузера и сервера.
+- [Графика](assets/README.md) и [каталоги для просмотра](tools/gallery/) хранятся отдельно.
+
+Для запуска нужна полная копия репозитория, включая client, assets и shared. Команды npm выполняются в server. При обновлении существующей установки проверьте [путь базы](server/README.md#storage).
 
 ## Быстрый старт
 
@@ -19,7 +28,7 @@ npm test
 | Сценарий | Игра | Организатор | База |
 |---|---|---|---|
 | Разработка с двумя тестовыми игроками | `npm run dev` · клиент и API на 8787 | `npm run admin -- --dev` | local.sqlite |
-| Telegram на Mac | `npm start` · Mini App и API на 38764 | `npm run admin` | players.sqlite |
+| Telegram на компьютере | `npm start` · Mini App и API на 38764 | `npm run admin` | players.sqlite |
 
 [Открыть панель](http://127.0.0.1:38765/) на компьютере, где она запущена. [Первый игрок](http://127.0.0.1:8787/) и [второй игрок](http://127.0.0.1:8787/?demo=2) открывают тестовую ферму без Telegram. [Запуск, проверка и подключение Telegram](server/README.md).
 
@@ -29,11 +38,11 @@ npm test
 |---|---|
 | Начать новую сессию Codex | [AGENTS.md](AGENTS.md) · [Роли, готовность и риски](docs/STATUS.md) |
 | Разобраться в продукте и защите | [Концепция](docs/CONCEPT.md) · [Сценарий демонстрации](docs/DEMO.md) |
-| Подключить клиент | [Пять экранов](docs/INTERFACE.md) · [Игровой API](docs/API.md) · [Пример состояния](docs/stage0/state.json) |
-| Развивать ферму | [Размещение и карта](docs/MAP.md) · [Экономика](docs/TYCOON.md) · [Уровни, награды и престиж](docs/PROGRESSION.md) |
+| Подключить клиент | [Пять экранов](docs/INTERFACE.md) · [Игровой API](docs/API.md) · [Пример состояния](server/tests/fixtures/state.json) |
+| Развивать ферму | [Размещение и карта](docs/GAMEPLAY.md#map) · [Экономика](docs/GAMEPLAY.md) · [Уровни, награды и престиж](docs/PROGRESSION.md) |
 | Менять сервер или БД | [Архитектура и таблицы](docs/ARCHITECTURE.md) · [Схема SQLite](docs/schema.sql) |
 | Настроить соревнования | [Квизы, кейсы, команды и RP](docs/TOURNAMENTS.md) · [Панель организатора](server/README.md#организатор) |
 
-Ранние варианты хранятся в [архиве обсуждения](docs/ideas.md) и [этапе 0](docs/stage0/README.md). Актуальные правила находятся в документах выше.
+Ранние варианты хранятся в [архиве обсуждения](docs/archive/ideas.md) и [этапе 0](docs/archive/stage0.md). Актуальные правила находятся в документах выше.
 
-[Сезонный отбор на чемпионат](docs/CHAMPIONSHIP.md) · Демо из корня проекта через `node server/dev/championship.js`.
+[Сезонный отбор на чемпионат](docs/TOURNAMENTS.md#championship) · Демо из корня проекта через `node server/scripts/championship.js`.

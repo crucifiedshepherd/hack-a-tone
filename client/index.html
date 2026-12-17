@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>РСХБ Play · Ферма</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/art.js"></script>
+<body class="farm-art"><main><header><button id="returnFarm">‹ На ферму</button><small>РСХБ PLAY</small><h1>Моя ферма</h1><p id="info">Проверяем вход…</p></header><section></section></main><button id="sections" aria-expanded="false" aria-controls="sectionsList">☰ Меню</button><nav id="sectionsList"></nav>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/app.js"></script>
+<script src="/rewards.js"></script><script src="/map.js"></script><script type="module">
+terrainRules=await import('/terrain.js')
+await Promise.all([graphics.ready,import('/production.js').then(m=>preview=m.productionPauses).catch(()=>{}),import('/offline.js').then(m=>reports=m).catch(()=>{})])
+show()
+</script></body></html>

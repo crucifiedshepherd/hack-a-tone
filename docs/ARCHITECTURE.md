@@ -1,18 +1,24 @@
 # Архитектура и решения
 
+## Разделение кода
+
+[Общая инициализация SQLite](../server/src/database.js) используется в игре, демо и симуляциях. [Конфигурация](../server/src/config.js) задаёт порты и выбирает базу вместе с панелью. [Инструкция обновления](../server/README.md#storage).
+
+[Экраны](../client/pages/) используют [клиентский API](../client/api.js), [навигацию](../client/navigation.js) и [общий интерфейс](../client/ui.js). [Точка входа](../client/app.js) переключает состояния. Код графики, карта и награды сохраняют прежние URL. В shared/ размещаются только правила, доступные игрокам.
+
 ## Контуры запуска
 
 ```mermaid
 flowchart LR
   TG[Telegram Mini App] -->|HTTPS| Tunnel[Временный туннель]
-  Tunnel -->|127.0.0.1:38764| App[mac/server.js]
-  App --> Auth[mac/auth.js]
-  Auth --> Logic[mac/actions.js]
+  Tunnel -->|127.0.0.1:38764| App[src/server.js]
+  App --> Auth[src/auth.js]
+  Auth --> Logic[src/api.js]
   Logic --> DB[(players.sqlite)]
   Org[Браузер организатора] -->|127.0.0.1:38765| Admin[admin/server.js]
   Admin --> Service[admin/service.js]
   Service --> DB
-  Dev[Тестовый клиент] -->|127.0.0.1:8787| Local[dev/local.js]
+  Dev[Тестовый клиент] -->|127.0.0.1:8787| Local[scripts/local.js]
   Local --> LocalDB[(local.sqlite)]
 ```
 
@@ -22,7 +28,7 @@ flowchart LR
 
 | Решение | Причина и следствие |
 |---|---|
-| Node.js 24+, JavaScript ESM, встроенные HTTP и SQLite | Быстрый запуск на Mac. Нет обязательного внешнего сервиса БД. Hono, React, Drizzle и PixiJS обсуждались, в текущем сервере и тестовом UI они не используются. |
+| Node.js 24+, JavaScript ESM, встроенные HTTP и SQLite | Локальный запуск. Нет обязательного внешнего сервиса БД. Hono, React, Drizzle и PixiJS обсуждались, в текущем сервере и тестовом UI они не используются. |
 | Два HTTP-процесса и общая база | Игра публикуется через туннель. Организатор работает на loopback с той же базой. Клиенту игры недоступен маршрут публикации. |
 | Отдельная база разработки | Фиктивные пользователи 1 и 2 проверяют совместную игру без Telegram. Перенос тестовых результатов в рабочую БД не предусмотрен. |
 | Проверка Telegram Ed25519 | Сервер берет ID из подписанной строки initData. Проверяет ID бота, подпись, отсутствие повторных параметров, возраст до часа и до 30 секунд расхождения в будущее. Для входа токен бота не требуется. |
@@ -33,26 +39,26 @@ flowchart LR
 
 ## Карта кода
 
-Пути ниже относительно [server](../server/).
+Пути ниже относительно [server](../server).
 
 | Модули | Ответственность |
 |---|---|
-| [mac/server.js](../server/mac/server.js), [mac/game-http.js](../server/mac/game-http.js), [mac/auth.js](../server/mac/auth.js) | Вход из Telegram, ограничение тела, JSON-ответы |
-| [dev/local.js](../server/dev/local.js) | Тестовый HTTP, выбор демо-игрока и фильтр локального Origin |
-| [tgcloud/lib/save.js](../server/tgcloud/lib/save.js), [dev/farm-backup.js](../server/dev/farm-backup.js) | Валидация фермы до расчёта и перед записью, проверка и резервное копирование SQLite |
-| [mac/actions.js](../server/mac/actions.js) | Список маршрутов, диспетчеризация, загрузка и условное сохранение фермы |
-| [tgcloud/lib/profile.js](../server/tgcloud/lib/profile.js), [tgcloud/lib/map.js](../server/tgcloud/lib/map.js) | Регистрация, вузы, начальное состояние, миграция, площадь и пересечения. Общие границы и препятствия — в [terrain.js](../server/tgcloud/lib/terrain.js) |
-| [mac/public.js](../server/mac/public.js) | Оба режима отдают страницу, клиентские модули, тему, манифесты и графику по точным путям из манифестов |
-| [mac/farm.js](../server/mac/farm.js), [mac/production.js](../server/mac/production.js) | Циклы, стоимость, строительство, перенос, улучшение, переработка и продажа |
-| [mac/balance.js](../server/mac/balance.js), [mac/progress.js](../server/mac/progress.js) | Настройки, дата МСК, сезон, серия, задания, подарки, уровни, RP и престиж |
-| [mac/rewards.js](../server/mac/rewards.js), [dev/season.js](../server/dev/season.js) | Экран наград и независимый прогон сезонов |
-| [mac/quiz.js](../server/mac/quiz.js), [mac/stats.js](../server/mac/stats.js) | Вопросы, таймер, начисление, история, темы и вузы |
-| [mac/teams.js](../server/mac/teams.js), [mac/cases.js](../server/mac/cases.js) | Ссылки, состав, командный рейтинг, проверка правил, протокол сдачи |
-| [mac/index.html](../server/mac/index.html), [mac/map.js](../server/mac/map.js) | Клиент, навигация, Canvas, редактор правил, [графика](../server/mac/art.js) и [сводка производства](../server/mac/offline.js) |
+| [src/server.js](../server/src/server.js), [src/game-http.js](../server/src/game-http.js), [src/auth.js](../server/src/auth.js) | Вход из Telegram, ограничение тела, JSON-ответы |
+| [scripts/local.js](../server/scripts/local.js) | Тестовый HTTP, выбор демо-игрока и фильтр локального Origin |
+| [src/game/saves.js](../server/src/game/saves.js), [scripts/farm-backup.js](../server/scripts/farm-backup.js) | Валидация фермы до расчёта и перед записью, проверка и резервное копирование SQLite |
+| [src/api.js](../server/src/api.js) | Список маршрутов, диспетчеризация, загрузка и условное сохранение фермы |
+| [src/game/profile.js](../server/src/game/profile.js), [src/game/placement.js](../server/src/game/placement.js) | Регистрация, вузы, начальное состояние, миграция, площадь и пересечения. Общие границы и препятствия — в [terrain.js](../shared/terrain.js) |
+| [src/static.js](../server/src/static.js) | Оба режима отдают страницу, клиентские модули, тему, манифесты и графику по точным путям из манифестов |
+| [src/game/farm.js](../server/src/game/farm.js), [shared/production.js](../shared/production.js) | Циклы, стоимость, строительство, перенос, улучшение, переработка и продажа |
+| [shared/balance.js](../shared/balance.js), [src/game/progression.js](../server/src/game/progression.js) | Настройки, дата МСК, сезон, серия, задания, подарки, уровни, RP и престиж |
+| [client/pages/rewards.js](../client/pages/rewards.js), [scripts/season.js](../server/scripts/season.js) | Экран наград и независимый прогон сезонов |
+| [src/tournaments/quiz.js](../server/src/tournaments/quiz.js), [src/tournaments/stats.js](../server/src/tournaments/stats.js) | Вопросы, таймер, начисление, история, темы и вузы |
+| [src/tournaments/teams.js](../server/src/tournaments/teams.js), [src/tournaments/cases.js](../server/src/tournaments/cases.js) | Ссылки, состав, командный рейтинг, проверка правил, протокол сдачи |
+| [client/index.html](../client/index.html), [client/map.js](../client/map.js) | Клиент, навигация, Canvas, редактор правил, [графика](../client/graphics.js) и [сводка производства](../client/offline.js) |
 | [admin/server.js](../server/admin/server.js), [admin/service.js](../server/admin/service.js), [admin/index.html](../server/admin/index.html) | Панель, управление турнирами, аналитика |
-| [test](../server/test/) | Тесты node:test на изолированной SQLite |
+| [test](../server/tests) | Тесты node:test на изолированной SQLite |
 
-Папка tgcloud содержит и раннюю реализацию Telegram Serverless. В текущем режиме из неё используются общие модули профиля и карты. Команды tgcloud, схема tgcloud/schema.js и обработчик /start не запускаются через npm start.
+Клиент находится в client/, общие расчёты в shared/. Модуль server/src/static.js собирает классические клиентские скрипты при старте и обслуживает только разрешённые пути. Код серверных обработчиков остаётся на сервере.
 
 ## Хранение
 
@@ -76,13 +82,13 @@ flowchart LR
 
 ## Сезонная квалификация
 
-[championship.js](../server/mac/championship.js) строит отдельный зачёт для ratings и overview. Отметка qualifying хранится в JSON round_config.config или cases.task. Источники результатов — settled rounds, rewards.correct, количество вопросов из сохранённого конфига и итоговые plans.data личных кейсов. Модуль не пишет в players.points. Слоты проверяются в транзакции публикации организатора. Таблицы SQLite и число маршрутов не менялись. [Правила отбора](CHAMPIONSHIP.md).
+[championship.js](../server/src/tournaments/championship.js) строит отдельный зачёт для ratings и overview. Отметка qualifying хранится в JSON round_config.config или cases.task. Источники результатов — settled rounds, rewards.correct, количество вопросов из сохранённого конфига и итоговые plans.data личных кейсов. Модуль не пишет в players.points. Слоты проверяются в транзакции публикации организатора. Таблицы SQLite и число маршрутов не менялись. [Правила отбора](TOURNAMENTS.md#championship).
 
 ## Карта и интерфейс
 
 Клиент рисует изометрическую карту в Canvas, используя изображения из assets. Камера перемещает и масштабирует поле вместе с объектами. При размещении отображается сетка. Сервер проверяет границы, площадь объекта и пересечения с водой, дорогой, мостом и другими объектами. Правила границ и препятствий разделяются с клиентом через terrain.js.
 
-Участок растёт по ступеням главного дома 50, 62, 74, 86 и 100 клеток на сторону. При чтении старых сохранений размеры 16–32 преобразуются в новые соответственно уровню дома, координаты построек не изменяются. Отрицательные координаты допустимы внутри границ. Начальный декор на исходной позиции может быть расчищен при успешном размещении. Фоновый декор скрывается рядом с постройкой без записи в базу. [Подробности](MAP.md).
+Участок растёт по ступеням главного дома 50, 62, 74, 86 и 100 клеток на сторону. При чтении старых сохранений размеры 16–32 преобразуются в новые соответственно уровню дома, координаты построек не изменяются. Отрицательные координаты допустимы внутри границ. Начальный декор на исходной позиции может быть расчищен при успешном размещении. Фоновый декор скрывается рядом с постройкой без записи в базу. [Подробности](GAMEPLAY.md#map).
 
 Ферма занимает экран, основные вкладки доступны через нижнее меню. В профиле панель видна постоянно. Состояние раскрытого меню сохраняется при переходах. Уровень открывает развитие, подарок — диалог ежедневной награды. Сервер определяет московский день и начисления. Клиент хранит отметку показа диалога в localStorage отдельно для каждого игрока, поэтому на другом устройстве напоминание может появиться снова. Начисленные за вход XP и ускорители уже доступны игроку. Монеты и товары выдаются действием collect, остаток при полном складе сохраняется.
 
