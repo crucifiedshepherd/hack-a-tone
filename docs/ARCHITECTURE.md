@@ -55,6 +55,7 @@ flowchart LR
 | [src/tournaments/quiz.js](../server/src/tournaments/quiz.js), [src/tournaments/stats.js](../server/src/tournaments/stats.js) | Вопросы, таймер, начисление, история, темы и вузы |
 | [src/tournaments/teams.js](../server/src/tournaments/teams.js), [src/tournaments/cases.js](../server/src/tournaments/cases.js) | Ссылки, состав, командный рейтинг, проверка правил, протокол сдачи |
 | [client/index.html](../client/index.html), [client/map.js](../client/map.js) | Клиент, навигация, Canvas, редактор правил, [графика](../client/graphics.js) и [сводка производства](../client/offline.js) |
+| Карта фермы | [Состояние и синхронизация](../client/map.js), [камера и жесты](../client/map-camera.js), [отрисовка](../client/map-renderer.js), [строительство и выбор объектов](../client/map-building.js). Сервер объединяет файлы в один ответ на запрос `/map.js` при запуске. |
 | [admin/server.js](../server/admin/server.js), [admin/service.js](../server/admin/service.js), [admin/index.html](../server/admin/index.html) | Панель, управление турнирами, аналитика |
 | [test](../server/tests) | Тесты node:test на изолированной SQLite |
 

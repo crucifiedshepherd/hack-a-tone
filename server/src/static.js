@@ -16,7 +16,7 @@ export function gameFiles({ demo = false } = {}) {
     files.set(path, { type, url })
   }
   const client = new URL('../../client/', import.meta.url)
-  for (const script of ['map.js', 'offline.js']) register('/'+script, new URL(script, client))
+  register('/offline.js', new URL('offline.js', client))
   register('/art.js', new URL('graphics.js', client))
   register('/rewards.js', new URL('pages/rewards.js', client))
   for (const script of ['terrain.js','balance.js','production.js']) {
@@ -25,8 +25,12 @@ export function gameFiles({ demo = false } = {}) {
   // Serve the classic scripts in dependency order in one request through the tunnel.
   const parts = ['api','ui','pages/teams','pages/profile','pages/ratings',
     'pages/tournaments','navigation','pages/market','app']
-  files.set('/app.js', {type:mime['.js'], bytes:Buffer.from(parts.map(name =>
-    readFileSync(new URL(name+'.js',client),'utf8')).join('\n;\n'))})
+  function bundle(path, scripts) {
+    files.set(path, {type:mime['.js'], bytes:Buffer.from(scripts.map(name =>
+      readFileSync(new URL(name+'.js',client),'utf8')).join('\n;\n'))})
+  }
+  bundle('/app.js', parts)
+  bundle('/map.js', ['map-camera','map-renderer','map-building','map'])
   const root = new URL('../../assets/', import.meta.url)
   register('/assets/theme.css', new URL('styles.css', client))
   for (const name of ['manifest.json', 'fallback.json']) {
