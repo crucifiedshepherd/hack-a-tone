@@ -21,7 +21,7 @@ nav button,.tools button,.zoom button{font-size:13px;text-align:center;padding:1
 nav button{min-width:0;font-size:clamp(10px,3vw,14px)}
 nav .active,.tools button:first-child{background:#145840;color:#fff}
 .land{position:relative;background:#a0cf72;border-radius:22px;overflow:hidden;height:clamp(245px,calc(100dvh - 322px),650px)}
-canvas{width:100%;height:100%;touch-action:none;display:block}
+canvas{width:100%;height:100%;touch-action:none;overscroll-behavior:none;display:block}
 .zoom{position:absolute;top:10px;right:10px;width:36px}
 .zoom button{margin-bottom:5px;font-size:19px;padding:7px}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -586,6 +586,10 @@ back.onclick=()=>{
  else show()
 }
 function nav(active){
+ if(app?.isVersionAtLeast?.('7.7')){
+  if(active===0)app.disableVerticalSwipes?.()
+  else app.enableVerticalSwipes?.()
+ }
  document.body.dataset.tab=active
  const bar=document.querySelector('nav')
  bar.replaceChildren()

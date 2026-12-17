@@ -59,6 +59,7 @@ function farmMap(s,ticket,reopenDecor=false){
     box.before(panel.lastChild)
    }
    Object.assign(f,next.farm)
+   paintOrder=sortedBuildings()
    s.serverTime=next.serverTime
    clock=performance.now()
    s.progression=next.progression
@@ -229,6 +230,12 @@ function farmMap(s,ticket,reopenDecor=false){
  }catch{}
  const firs=props.filter(p=>p.key.startsWith('fir-')).reverse()
  for(const tree of firs)tree.id=tree.u.toFixed(2)+','+tree.v.toFixed(2)
+ // Building changes rebuild the map. Only the placement preview moves in this view.
+ const scenery=props.filter(p=>p.key==='bridge-x'||(
+  Math.abs(p.u)+2*Math.abs(p.v)>=edge*step*32 &&
+  !(p.id && hidden.has(p.id)) && !f.buildings.some(b=>terrainRules.nearSite(b,p.x,p.y))))
+ const sortedBuildings=()=>[...f.buildings].sort((a,b)=>center(a)[1]-center(b)[1])
+ let paintOrder=sortedBuildings()
  // Repeat a world-aligned patch, including partial diamonds at every edge.
  // Cell centres are (16*i, 8*j) where i+j is odd, matching iso(x+.5,y+.5).
  let lawn
@@ -293,18 +300,25 @@ function farmMap(s,ticket,reopenDecor=false){
    if(water)c.drawImage(water,(river-.5)*256,256*i,256,257)
   }
   c.restore()
-  for(const {group,key,u,v,size,id,x,y} of props){
+  for(const {group,key,u,v,size,x,y} of scenery){
    if(Math.abs(camera.x+u*camera.z)>w/2+size*camera.z ||
       Math.abs(camera.y+v*camera.z)>h/2+size*camera.z)continue
-   if(id && hidden.has(id))continue
-   if(key!=='bridge-x' && (preview && terrainRules.nearSite(preview,x,y) ||
-     f.buildings.some(b=>terrainRules.nearSite(b,x,y))))continue
-   if(key!=='bridge-x' && Math.abs(u)+2*Math.abs(v)<edge*step*32)continue
+   if(key!=='bridge-x' && preview && terrainRules.nearSite(preview,x,y))continue
    if(size>45 && key!=='bridge-x')oval(u,v,size*.24,size*.08,'#28451433')
    picture(graphics.path(group,key),u,v,size)
   }
  }
+ // Coalesce pointer events, timer ticks and asset loads into a single frame.
+ let pending=false
  function draw(){
+  if(pending)return
+  pending=true
+  requestAnimationFrame(()=>{
+   pending=false
+   if(ticket===screen && box.isConnected)renderFrame()
+  })
+ }
+ function renderFrame(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   const d=Math.min(devicePixelRatio,2)
   if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){
@@ -313,7 +327,7 @@ function farmMap(s,ticket,reopenDecor=false){
   bound()
   c.resetTransform()
   c.imageSmoothingEnabled=true
-  c.imageSmoothingQuality='high'
+  c.imageSmoothingQuality=dragged && fingers.size?'low':'high'
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(d*camera.z,0,0,d*camera.z,d*(w/2+camera.x),d*(h/2+camera.y))
   const preview=proposal && !validate(proposal) &&
@@ -331,7 +345,7 @@ function farmMap(s,ticket,reopenDecor=false){
     }
    tile(proposal.x,proposal.y,proposal.width,validate(proposal)?'#fb6156':'#27ad66')
   }
-  for(const b of [...f.buildings].sort((a,b)=>center(a)[1]-center(b)[1]))if(b.id!==proposal?.id && !(preview && terrainRules.clearsDecor(preview,b)))paint(b)
+  for(const b of paintOrder)if(b.id!==proposal?.id && !(preview && terrainRules.clearsDecor(preview,b)))paint(b)
   if(proposal){c.globalAlpha=.6;paint(proposal);c.globalAlpha=1}
   else for(const b of f.buildings)badge(b)
  }
@@ -453,32 +467,43 @@ function farmMap(s,ticket,reopenDecor=false){
   camera.y=-v*camera.z
  }
  const fingers=new Map()
- let dragged=false,dist=0
+ let dragged=false
  canvas.onpointerdown=e=>{
-  if(e.button!==0)return
+  if(e.button!==0||fingers.size>=2)return
   canvas.setPointerCapture(e.pointerId)
-  fingers.set(e.pointerId,[e.offsetX,e.offsetY]);dragged=fingers.size>1;dist=0
+  fingers.set(e.pointerId,[e.offsetX,e.offsetY]);dragged=fingers.size>1
  }
  canvas.onpointermove=e=>{
   if(!fingers.has(e.pointerId))return
   const [x,y]=fingers.get(e.pointerId)
   if(fingers.size>1){
+   const [a,b]=fingers.values()
+   const before=Math.hypot(a[0]-b[0],a[1]-b[1])
    fingers.set(e.pointerId,[e.offsetX,e.offsetY])
-   const [a,b]=fingers.values(),next=Math.hypot(a[0]-b[0],a[1]-b[1])
-   if(dist)zoom(next/dist,(a[0]+b[0])/2,(a[1]+b[1])/2)
-   dist=next;return
+   const [u,v]=fingers.values()
+   const after=Math.hypot(u[0]-v[0],u[1]-v[1])
+   camera.x+=(u[0]+v[0]-a[0]-b[0])/2
+   camera.y+=(u[1]+v[1]-a[1]-b[1])/2
+   zoom(before && after?after/before:1,(u[0]+v[0])/2,(u[1]+v[1])/2)
+   return
   }
   const dx=e.offsetX-x,dy=e.offsetY-y
   if(!dragged&&Math.hypot(dx,dy)<5)return
   dragged=true;fingers.set(e.pointerId,[e.offsetX,e.offsetY])
-  if(proposal){locate(e.offsetX,e.offsetY);confirmPlace()}
+  if(proposal){
+   const {x:oldX,y:oldY}=proposal
+   locate(e.offsetX,e.offsetY)
+   if(oldX!==proposal.x||oldY!==proposal.y)confirmPlace()
+  }
   else{camera.x+=dx;camera.y+=dy;bound();draw()}
  }
- canvas.onpointercancel=e=>fingers.delete(e.pointerId)
+ canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(fingers.delete(e.pointerId))draw()
+ }
  canvas.onpointerup=e=>{
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
-  if(dragged)return
+  if(dragged){draw();return}
   if(proposal){locate(e.offsetX,e.offsetY);confirmPlace();return}
   const [x,y]=world(e.offsetX,e.offsetY)
   const hit=f.buildings.find(b=>x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height)
