@@ -50,8 +50,8 @@ test('decor, movement and processor switches never award XP or produce extra bat
   const built = await call('farm/build', { version: 0, kind: 'mill', x: 13, y: 18 })
   const id = built.farm.buildings.find(b => b.kind === 'mill').id
   for (const [version, [action, input]] of [
-    ['build', { kind: 'tree', x: 12, y: 12 }],
-    ['move', { id, x: 12, y: 18 }],
+    ['build', { kind: 'tree', x: 13, y: 12 }],
+    ['move', { id, x: 13, y: 19 }],
     ['toggle', { id, enabled: false }],
     ['toggle', { id, enabled: true }]
   ].entries()) {
@@ -81,9 +81,9 @@ test('two hours of both production chains reconcile every sale against independe
     assert.deepEqual(saved.inventory, { wheat: 0, milk: 0, flour: 0, cheese: 0 })
     return saved
   }
-  await action(0, 'farm/build', { kind: 'dairy', x: 12, y: 12 })
+  await action(0, 'farm/build', { kind: 'dairy', x: 13, y: 12 })
   assert.equal((await empty(360, { wheat: 60, milk: 36, flour: 0, cheese: 0 })).coins, 588)
-  await action(360, 'farm/build', { kind: 'cheese_factory', x: 25, y: 25 })
+  await action(360, 'farm/build', { kind: 'cheese_factory', x: 25, y: 24 })
   assert.equal((await empty(480, { wheat: 20, milk: 6, flour: 0, cheese: 3 })).coins, 408)
   await action(480, 'farm/build', { kind: 'mill', x: 13, y: 18 })
   // Each pair of cycles sells 10 wheat, 6 milk, 5 flour and 3 cheese for 230 coins.

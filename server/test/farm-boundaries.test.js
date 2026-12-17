@@ -56,7 +56,7 @@ test('moving producers cannot change who fills the last warehouse unit', () => {
   const dairy = addBuilding(farm, 'dairy', 12, 12)
   farm.inventory.flour = 99
   const original = structuredClone(farm)
-  assert.equal(action(farm, 'farm/move', { id: dairy.id, x: 24, y: 24 }), undefined)
+  assert.equal(action(farm, 'farm/move', { id: dairy.id, x: 24, y: 23 }), undefined)
   farm.buildings.reverse()
   for (const state of [original, farm]) {
     expectStock(state, 60, { wheat: 1, flour: 99 })
@@ -67,7 +67,7 @@ test('purchased decor gives no XP and leaves production unchanged', () => {
   const farm = newFarm(0)
   const original = structuredClone(farm)
   for (const [x, kind] of ['tree', 'flowers'].entries()) {
-    assert.equal(action(farm, 'farm/build', { kind, x: 12 + x, y: 12 }), undefined)
+    assert.equal(action(farm, 'farm/build', { kind, x: 13 + x, y: 12 }), undefined)
   }
   assert.equal(farm.xp, original.xp)
   assert.equal(farm.coins, original.coins - 25)
@@ -146,8 +146,8 @@ test('moving a mill and reversing storage order preserve output and cycle time',
   const farm = millFarm(28)
   const mill = addBuilding(farm, 'mill', 25, 25, 2)
   advance(farm, 59)
-  assert.equal(action(farm, 'farm/move', { id: mill.id, x: 12, y: 12 }), undefined)
-  assert.deepEqual([mill.x, mill.y], [12, 12])
+  assert.equal(action(farm, 'farm/move', { id: mill.id, x: 13, y: 12 }), undefined)
+  assert.deepEqual([mill.x, mill.y], [13, 12])
   farm.buildings.reverse()
   expectStock(farm, 60, { flour: 14 })
   assert.equal(farm.lastCycleAt, 60)
@@ -245,7 +245,7 @@ function expectRejected(farm, path, input, error) {
 test('one coin short of the building price', () => {
   const farm = newFarm(0)
   farm.coins = 99
-  expectRejected(farm, 'farm/build', { kind: 'field', x: 12, y: 12 }, 'NO_FUNDS')
+  expectRejected(farm, 'farm/build', { kind: 'field', x: 13, y: 12 }, 'NO_FUNDS')
 })
 
 test('an occupied footprint blocks construction', () => {
@@ -317,15 +317,32 @@ test('fixed river and road reject partial footprints, expansion opens the far ba
   farm.xp=threshold(40)
   farm.coins=5000
   const id=idOf(farm,'office')
-  expectRejected(farm,'farm/build',{kind:'field',x:8,y:16},'OUTSIDE_LAND')
+  expectRejected(farm,'farm/build',{kind:'field',x:7,y:16},'OUTSIDE_LAND')
   action(farm,'farm/upgrade',{id})
-  assert.equal(action(farm,'farm/build',{kind:'field',x:8,y:16}),undefined)
+  assert.equal(action(farm,'farm/build',{kind:'field',x:7,y:16}),undefined)
   const field=farm.buildings.at(-1).id
   for(const [x,y,reason] of [[9,14,'RIVER'],[11,14,'RIVER'],[8,28,'ROAD'],[10,29,'BRIDGE']]){
     expectRejected(farm,'farm/move',{id:field,x,y},reason)
     expectRejected(farm,'farm/build',{kind:'field',x,y},reason)
   }
-  assert.equal(action(farm,'farm/move',{id:field,x:8,y:20}),undefined)
+  assert.equal(action(farm,'farm/move',{id:field,x:7,y:20}),undefined)
   action(farm,'farm/upgrade',{id})
-  assert.equal(action(farm,'farm/build',{kind:'dairy',x:6,y:12}),undefined)
+  assert.equal(action(farm,'farm/build',{kind:'dairy',x:5,y:12}),undefined)
+})
+
+test('roadside and river margins block purchases and moves but allow the corner',()=>{
+  const farm=newFarm(0)
+  const id=idOf(farm,'field')
+  for(const [x,y,reason] of [[12,26,'BANK'],[13,27,'ROADSIDE'],[14,28,'ROADSIDE']]){
+    expectRejected(farm,'farm/build',{kind:'tree',x,y},reason)
+  }
+  expectRejected(farm,'farm/move',{id,x:13,y:26},'ROADSIDE')
+  expectRejected(farm,'farm/build',{kind:'mill',x:13,y:25},'ROADSIDE')
+  assert.equal(action(farm,'farm/move',{id,x:13,y:25}),undefined)
+  farm.xp=threshold(40)
+  farm.coins=5000
+  assert.equal(action(farm,'farm/upgrade',{id:idOf(farm,'office')}),undefined)
+  expectRejected(farm,'farm/build',{kind:'field',x:8,y:20},'BANK')
+  expectRejected(farm,'farm/build',{kind:'tree',x:8,y:32},'ROADSIDE')
+  assert.equal(action(farm,'farm/build',{kind:'field',x:7,y:33}),undefined)
 })

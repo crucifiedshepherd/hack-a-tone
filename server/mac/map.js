@@ -80,7 +80,7 @@ function farmMap(s,ticket,reopenDecor=false){
  const center=b=>iso(b.x+b.width/2,b.y+b.height/2)
  function validate(b){
   const blocked=terrainRules.obstruction(b.x,b.y,b.width,b.height)
-  if(blocked)return {RIVER:'На воде строить нельзя',ROAD:'На дороге строить нельзя',BRIDGE:'На мосту строить нельзя'}[blocked]
+  if(blocked)return {RIVER:'На воде строить нельзя',ROAD:'На дороге строить нельзя',BRIDGE:'На мосту строить нельзя',BANK:'Слишком близко к реке',ROADSIDE:'Слишком близко к дороге'}[blocked]
   if(b.x<left||b.y<top||b.x+b.width>right||b.y+b.height>bottom)return 'Расширьте территорию'
   if(f.buildings.some(a=>a.id!==b.id&&!terrainRules.clearsDecor(b,a)&&a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height))return 'Место занято'
  }
@@ -174,7 +174,7 @@ function farmMap(s,ticket,reopenDecor=false){
  }
  // Landscape units span four building cells.
  const step=4, edge=2, props=[], planted=[]
- const {riverX,roadY,stripWidth}=terrainRules
+ const {riverX,roadY,stripWidth,westEnd,eastStart,northEnd,southStart}=terrainRules
  const river=(riverX+stripWidth/2-20)/step, roadAxis=(roadY+stripWidth/2-20)/step
  const landscape=key=>graphics.image(graphics.path('landscape',key),redraw)
  let seed=381
@@ -334,7 +334,16 @@ function farmMap(s,ticket,reopenDecor=false){
     !f.buildings.some(b=>b.id===proposal.id && b.x===proposal.x && b.y===proposal.y) ? proposal : null
   terrain(w,h,preview)
   if(proposal){
-   c.save();c.strokeStyle='#fff9cd';tile(left,top,f.landSize,'#ffffff08');c.stroke();c.restore()
+   c.save()
+   c.strokeStyle='#fff9cd'
+   for(const [x0,x1] of [[left,westEnd],[eastStart,right]]){
+    for(const [y0,y1] of [[top,northEnd],[southStart,bottom]]){
+     if(x0>=x1||y0>=y1)continue
+     poly('#ffffff08',iso(x0,y0),iso(x1,y0),iso(x1,y1),iso(x0,y1))
+     c.stroke()
+    }
+   }
+   c.restore()
    const [cx,cy]=world(w/2,h/2)
    const range=Math.ceil((w+2*h)/(64*camera.z))+1
    for(let x=Math.max(left,Math.floor(cx-range));x<Math.min(right,cx+range);x++)
@@ -383,8 +392,8 @@ function farmMap(s,ticket,reopenDecor=false){
    const [cx,cy]=world(canvas.clientWidth/2,canvas.clientHeight/2)
    let distance=Infinity
    for(let x=left;x<=right-b.width;x++)for(let y=top;y<=bottom-b.height;y++){
-    if(farBank===true && x+b.width>riverX)continue
-    if(farBank===false && x<riverX+stripWidth)continue
+    if(farBank===true && x+b.width>westEnd)continue
+    if(farBank===false && x<eastStart)continue
     const choice={...proposal,x,y}
     const d=Math.hypot(x+b.width/2-cx,y+b.height/2-cy)
     if(d<distance&&!validate(choice)){proposal=choice;distance=d}
@@ -399,10 +408,10 @@ function farmMap(s,ticket,reopenDecor=false){
   desc.className='description';desc.textContent=title(b)+' · '+b.width+'×'+b.height+' · Выбери место на карте'
   menu.replaceChildren(desc)
   btn(reason||(b.id?'Перенести':'Купить за '+s.buildPrices[b.kind]),()=>show(b.id?'farm/move':'farm/build',{version,id:b.id,x:b.x,y:b.y,kind:b.kind}),!!reason)
-  if(riverX-left>=b.width){
-   const far=b.x+b.width<=riverX
+  if(westEnd-left>=b.width){
+   const far=b.x+b.width<=westEnd
    btn(far?'К ферме':'За реку',()=>{
-    const [u,v]=iso(far?20:riverX-b.width/2,20)
+    const [u,v]=iso(far?20:westEnd-b.width/2,20)
     camera.x=-u*camera.z;camera.y=-v*camera.z
     bound()
     place(b,!far)

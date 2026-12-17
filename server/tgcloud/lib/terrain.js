@@ -1,11 +1,17 @@
 // Fixed world coordinates, half-open intervals. Test the whole footprint.
 export const riverX=10, roadY=29, stripWidth=2
+// Leave a clear bank and roadside on both sides, including expanded land.
+export const bank=1, verge=2
+export const westEnd=riverX-bank, eastStart=riverX+stripWidth+bank
+export const northEnd=roadY-verge, southStart=roadY+stripWidth+verge
 export function obstruction(x,y,width=1,height=1){
   const river=x<riverX+stripWidth && x+width>riverX
   const road=y<roadY+stripWidth && y+height>roadY
   if(river && road)return 'BRIDGE'
   if(river)return 'RIVER'
   if(road)return 'ROAD'
+  if(y<southStart && y+height>northEnd)return 'ROADSIDE'
+  if(x<eastStart && x+width>westEnd)return 'BANK'
 }
 
 export const starter=[['tree',17,17],['tree',22,21],['flowers',20,22]]

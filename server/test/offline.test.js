@@ -53,10 +53,10 @@ test('two harvests with a mill count consumed wheat only once', async t => {
 
 test('dairy processing includes milk consumed from the previous stock', async t => {
   const call = await open(t)
-  await call(0, 'farm/build', { kind: 'dairy', version: 0, x: 12, y: 12 })
+  await call(0, 'farm/build', { kind: 'dairy', version: 0, x: 13, y: 12 })
   await call(480, 'market/sell', { product: 'wheat', period: 0, quantity: 60, version: 1 })
   await call(480, 'market/sell', { product: 'milk', period: 0, quantity: 13, version: 2 })
-  const built = await call(480, 'farm/build', { kind: 'cheese_factory', version: 3, x: 25, y: 25 })
+  const built = await call(480, 'farm/build', { kind: 'cheese_factory', version: 3, x: 25, y: 24 })
   const report = productionReport(snapshot(built), await call(540))
   assert.equal(report.consumed.milk, 6)
   assert.equal(report.produced.cheese, 3)

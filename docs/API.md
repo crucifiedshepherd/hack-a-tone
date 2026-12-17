@@ -108,7 +108,7 @@ const state = await api('/api/state')
 | 409 STALE_VERSION, STALE_MARKET | Перечитать состояние и предложить заново подтвердить действие |
 | 409 STALE_QUESTION, STALE_ANSWER, STALE_TEAM | Запросить актуальный раунд или состав команды |
 | 400 SELECT_UNIVERSITY, UNKNOWN_UNIVERSITY, UNIVERSITY_ALREADY_SET | Проверить профиль и список вузов |
-| 400 OUTSIDE_LAND, RIVER, ROAD, BRIDGE, OCCUPIED, NO_FUNDS, INVALID_SALE | Показать причину, дать изменить выбор |
+| 400 OUTSIDE_LAND, RIVER, ROAD, BRIDGE, BANK, ROADSIDE, OCCUPIED, NO_FUNDS, INVALID_SALE | Показать причину, дать изменить выбор |
 | 400 BAD_INVITE, TEAM_FULL, ALREADY_MEMBER, ROSTER_LOCKED | Проверить ссылку и актуальный состав |
 | 400 TEAM_REQUIRED, CAPTAIN_ONLY, CASE_CLOSED, BAD_RULES, ALREADY_SUBMITTED | Проверить права, срок, поля решения и результат своей команды |
 | 404 NOT_FOUND, 413 TOO_LARGE, 500 REQUEST_FAILED | Проверить маршрут, размер запроса или сервер. При сетевом сбое сначала перечитать данные |
