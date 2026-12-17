@@ -55,7 +55,7 @@ test('payback accounts for input costs and the previous production level', async
 
 test('expansion increases field count but never bypasses the warehouse cap', () => {
   const rows = landReport()
-  assert.deepEqual(rows.map(row => row.size), [16, 20, 24, 28, 32])
+  assert.deepEqual(rows.map(row => row.size), [50, 62, 74, 86, 100])
   assert.deepEqual(rows.map(row => row.officeCost), [0, 300, 900, 1800, 3000])
   for (const [index, row] of rows.entries()) {
     if (index) assert.ok(row.fields > rows[index - 1].fields)

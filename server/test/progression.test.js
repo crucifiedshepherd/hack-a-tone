@@ -155,7 +155,7 @@ test('when player reaches level ten office unlocks, normal upgrades have separat
   f.coins=5000
   save(f)
   const s=await call('farm/upgrade',{version:0,id})
-  assert.equal(s.farm.landSize,20)
+  assert.equal(s.farm.landSize,62)
   assert.equal((await call('farm/upgrade',{version:1,id})).error,'LEVEL_REQUIRED')
   const field=f.buildings.find(b=>b.kind==='field').id
   await call('farm/upgrade',{version:1,id:field})
@@ -185,7 +185,7 @@ test('rare RP are atomic, counted once in personal and school scores, never reis
   assert.equal(scores.schools.find(s=>s.me).points,10)
   const reset=await call('farm/prestige',{version:3})
   assert.equal(reset.player.points,10)
-  assert.deepEqual([reset.farm.coins,reset.farm.xp,reset.farm.landSize,reset.farm.version],[500,0,16,4])
+  assert.deepEqual([reset.farm.coins,reset.farm.xp,reset.farm.landSize,reset.farm.version],[500,0,50,4])
   assert.equal(reset.farm.progress.prestige,1)
   assert.deepEqual(reset.farm.progress.trophies,[15,30,50])
   assert.equal(reset.farm.progress.today.xp,60)

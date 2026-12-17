@@ -254,19 +254,19 @@ test('an occupied footprint blocks construction', () => {
   expectRejected(farm, 'farm/build', { kind: 'field', x, y }, 'OCCUPIED')
 })
 
-test('maximum land covers cells 4 through 35 on both axes', () => {
+test('maximum land adds 25 cells on every side', () => {
   const farm = newFarm(0)
   farm.xp = threshold(40)
   farm.coins = 5000
   const id = idOf(farm, 'office')
-  for (const size of [20, 24, 28, 32]) {
+  for (const size of [62, 74, 86, 100]) {
     assert.equal(action(farm, 'farm/upgrade', { id }), undefined)
     assert.equal(farm.landSize, size)
   }
-  for (const [x, y] of [[3, 4], [4, 3], [35, 34], [34, 35]]) {
+  for (const [x, y] of [[-14, 4], [4, -47], [86, 34], [34, 53]]) {
     expectRejected(farm, 'farm/build', { kind: 'field', x, y }, 'OUTSIDE_LAND')
   }
-  for (const [x, y] of [[4, 4], [34, 34]]) {
+  for (const [x, y] of [[-13, -46], [85, 52]]) {
     assert.equal(action(farm, 'farm/build', { kind: 'field', x, y }), undefined)
   }
 })
@@ -310,4 +310,22 @@ test('invalid actions leave all farm state intact', () => {
   advance(farm, 60)
   expectRejected(farm, 'farm/toggle', { id: idOf(farm, 'field'), enabled: false }, 'INVALID_TOGGLE')
   expectRejected(farm, 'farm/upgrade', { id: farm.nextId }, 'INVALID_UPGRADE')
+})
+
+test('fixed river and road reject partial footprints, expansion opens the far bank',()=>{
+  const farm=newFarm(0)
+  farm.xp=threshold(40)
+  farm.coins=5000
+  const id=idOf(farm,'office')
+  expectRejected(farm,'farm/build',{kind:'field',x:8,y:16},'OUTSIDE_LAND')
+  action(farm,'farm/upgrade',{id})
+  assert.equal(action(farm,'farm/build',{kind:'field',x:8,y:16}),undefined)
+  const field=farm.buildings.at(-1).id
+  for(const [x,y,reason] of [[9,14,'RIVER'],[11,14,'RIVER'],[8,28,'ROAD'],[10,29,'BRIDGE']]){
+    expectRejected(farm,'farm/move',{id:field,x,y},reason)
+    expectRejected(farm,'farm/build',{kind:'field',x,y},reason)
+  }
+  assert.equal(action(farm,'farm/move',{id:field,x:8,y:20}),undefined)
+  action(farm,'farm/upgrade',{id})
+  assert.equal(action(farm,'farm/build',{kind:'dairy',x:6,y:12}),undefined)
 })

@@ -2,10 +2,12 @@
 const graphics = (() => {
   const loaded = new Map()
   const decoration = { tree: 'pine', flowers: 'sunflowers', fence: 'fence' }
+  // Local artwork changes must be visible after a normal page reload.
+  const revision = location.origin === 'http://127.0.0.1:8787' ? '?demoArt=' + Date.now() : ''
   let manifest
   const path = (group, key) => {
     const file = manifest?.[group]?.[key]
-    return file && '/assets/' + file
+    return file && '/assets/' + file + revision
   }
   function sprite(b) {
     return decoration[b.kind] ? path('decor', decoration[b.kind]) : path('buildings', b.kind + '-' + b.level)

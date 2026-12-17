@@ -29,6 +29,9 @@ function renderRewards(s) {
   row(head,'Серия · '+p.streak+' дн.','+'+g.streakBonus+'% монет')
   row(head,'Заморозки серии',p.freezes+(d.used?' · потрачено '+d.used:''))
   note(head,'Новый день в 00:00 МСК. Заморозка сохраняет серию за пропущенный день без награды.')
+  const help=block('Как повысить уровень')
+  note(help,'Строй и улучшай здания. Выполняй задания ниже и нажимай «Забрать награды», чтобы получить опыт. В некоторые дни XP начисляется сразу за вход.')
+  note(help,'Чтобы расширить участок, нажми на главный дом с зелёной крышей и купи улучшение за монеты.')
   const card=block('Сегодня · день '+g.weekDay+' из '+g.week.length)
   note(card,[rewardText(d.gift),d.special && rewardText(d.special)].filter(Boolean).join(' + '))
   const week=document.createElement('div')
@@ -60,6 +63,7 @@ function renderRewards(s) {
     row(tasks,t.title+' · '+Math.min(value,t.target)+'/'+t.target,done?'Получено':'+'+t.xp+' XP',!done&&value>=t.target)
   }
   note(tasks,'Готовые задания входят в «Забрать награды». XP ограничен дневным лимитом. Сезонные вехи идут сверх него.')
+  help.after(tasks)
   const boost=block('Ускорение ×'+g.boostFactor)
   row(boost,'Запас · по '+g.boostMinutes+' мин',p.boosts+' шт.')
   const active=p.boostUntil>s.serverTime
@@ -75,8 +79,8 @@ function renderRewards(s) {
   for(const [day,gift] of Object.entries(g.milestones))row(calendar,(days>=day?'✓ ':'')+'День '+day,rewardText(gift),days>=day)
   const levels=block('Улучшения и достижения')
   for(const [i,n] of g.officeAt.entries())if(i){
-    const size=16+i*4
-    row(levels,'Офис '+(i+1)+' · '+size+'×'+size,'с ур. '+n)
+    const size=terrainRules.landSizes[i]
+    row(levels,'Главный дом '+(i+1)+' · '+size+'×'+size,'с ур. '+n)
     row(levels,'Другие здания · ступень '+(i+1),'с ур. '+g.upgradeAt[i])
   }
   for(const [lvl,coins] of Object.entries(g.levelCoins))row(levels,'Уровень '+lvl,'+'+coins+' монет')
@@ -90,5 +94,60 @@ function renderRewards(s) {
       if(confirm('Сбросить постройки, территорию, склад, монеты и XP до старта новой фермы? Отменить это действие нельзя.'))action('prestige')
     })
   }
-  line('На ферму',()=>show())
+
+}
+
+// Use the server's Moscow day. Dismissing a reminder never collects anything.
+const seenGifts=new Map()
+function dailyGift(s,automatic=false){
+  const f=s.farm,p=f.progress,d=p.today,g=s.progression
+  const key='daily-gift.'+s.player.id
+  let seen=seenGifts.get(key)
+  try{seen=localStorage.getItem(key)??seen}catch{}
+  if(document.querySelector('dialog[open]') || (automatic && (document.hidden || Number(seen)>=d.day)))return
+  const dialog=document.createElement('dialog')
+  dialog.className='farm-dialog daily-gift'
+  dialog.setAttribute('aria-labelledby','gift-title')
+  dialog.innerHTML='<small></small><h2 id="gift-title">Ежедневная награда</h2><div class="gift-items"></div>'
+  dialog.querySelector('small').textContent='День '+g.weekDay+' из '+g.week.length
+  graphics.icon(dialog,'extras','gift')
+  const items=dialog.querySelector('.gift-items')
+  const icons={coins:'coins',milk:'milk',wheat:'wheat',xp:'xp',boosts:'clock',freeze:'chest-closed'}
+  for(const [name,icon] of Object.entries(icons)){
+    const count=(d.gift[name]||0)+(d.special?.[name]||0)
+    if(!count)continue
+    const item=document.createElement('strong')
+    item.textContent=rewardText({[name]:count})
+    graphics.icon(item,['boosts','freeze'].includes(name)?'extras':'items',icon)
+    items.append(item)
+  }
+  const ready=rewardsAvailable(s)
+  const pending=rewardText(p.pending)
+  const full=Object.values(f.inventory).reduce((a,b)=>a+b,0)>=f.capacity
+  const waiting=full && p.pending.wheat+p.pending.milk>0
+  function message(text){
+    const el=document.createElement('p')
+    el.textContent=text
+    dialog.append(el)
+  }
+  if(!pending)message('Подарок за сегодня уже начислен.')
+  else if(pending!==rewardText(d.gift))message('Всего к получению — '+pending)
+  if(waiting)message('Склад полон. Освободи место на рынке, чтобы забрать продукты.')
+  if(g.tasks.some(t=>d[t.key]>=t.target&&!d.claimed.includes(t.key)) && (g.level===g.maxLevel||d.xp<g.dailyLimit))
+    message('Заодно заберёшь награды за выполненные задания.')
+  function choice(text,action,primary=false){
+    const button=document.createElement('button')
+    button.textContent=text
+    if(primary)button.className='primary'
+    button.onclick=()=>{dialog.close();action?.()}
+    dialog.append(button)
+  }
+  if(ready)choice('Забрать награды',()=>show('farm/collect',{version:f.version}),true)
+  if(waiting)choice('На рынок',()=>show('state',{},1),!ready)
+  choice(ready?'Позже':'Закрыть')
+  dialog.onclose=()=>dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
+  seenGifts.set(key,d.day)
+  try{localStorage.setItem(key,String(d.day))}catch{}
 }

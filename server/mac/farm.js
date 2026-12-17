@@ -1,3 +1,4 @@
+import {clearsDecor,landSizes} from '../tgcloud/lib/terrain.js'
 import { balance } from './balance.js'
 import { activate, collect, earn, levelOf, moscowDay, prestige, upgradeAt } from './progress.js'
 import {object,placeError,decor} from '../tgcloud/lib/map.js'
@@ -44,13 +45,17 @@ export function act(f,path,input,market,now){
     if(f.coins<prices[kind]) return 'NO_FUNDS'
     f.coins-=prices[kind]
     f.nextId++
+    f.buildings=f.buildings.filter(other=>!clearsDecor(item,other))
     f.buildings.push(item)
     if(!Object.hasOwn(decor,kind)) development(f)
   }else if(path==='/api/farm/move'){
     if(!b) return 'UNKNOWN_OBJECT'
     const error=placeError(f,{...b,x,y})
     if(error) return error
-    Object.assign(b,{x,y})
+    if(b.x!==x || b.y!==y){
+      Object.assign(b,{x,y})
+      f.buildings=f.buildings.filter(other=>!clearsDecor(b,other))
+    }
   }else if(path==='/api/farm/upgrade'){
     if(!b||upgradeCost(b)===null) return 'INVALID_UPGRADE'
     const cost=upgradeCost(b)
@@ -58,7 +63,7 @@ export function act(f,path,input,market,now){
     if(levelOf(f.xp)<upgradeAt(b)) return 'LEVEL_REQUIRED'
     f.coins-=cost
     if(b.kind==='warehouse') f.capacity+=100
-    if(b.kind==='office') f.landSize+=4
+    if(b.kind==='office') f.landSize=landSizes[b.level]
     b.level++
     development(f)
   }else if(path==='/api/farm/toggle'){

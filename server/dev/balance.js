@@ -1,3 +1,4 @@
+import { bounds } from '../tgcloud/lib/terrain.js'
 import { threshold } from '../mac/progress.js'
 // Run from server/: node dev/balance.js [--json]
 import { gameMemory } from './game-memory.js'
@@ -21,9 +22,9 @@ const plans = {
 
 // Deterministic first fit, without moving existing buildings or decorations.
 function* positions(farm, kind) {
-  const edge = (40 - farm.landSize) / 2
-  for (let y = edge; y < 40 - edge; y++) {
-    for (let x = edge; x < 40 - edge; x++) {
+  const {left,top,right,bottom} = bounds(farm.landSize)
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
       if (!placeError(farm, object(farm.nextId, kind, x, y))) yield { x, y }
     }
   }

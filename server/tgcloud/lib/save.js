@@ -1,3 +1,4 @@
+import { bounds, landSizes } from './terrain.js'
 import { migrate, sizes } from './map.js'
 
 export class InvalidFarm extends Error {}
@@ -10,7 +11,7 @@ const products = ['wheat', 'milk', 'flour', 'cheese']
 
 // Validate values before the simulation and again before committing an action.
 export function validateFarm(f) {
-  check(f?.mapVersion === 1 && [16, 20, 24, 28, 32].includes(f.landSize), 'map')
+  check(f?.mapVersion === 1 && landSizes.includes(f.landSize), 'map')
   check([f.coins, f.xp, f.version, f.lastCycleAt, f.nextId].every(natural) &&
     f.cycleSeconds === 60, 'counters')
   if (f.progress !== undefined) {
@@ -29,7 +30,7 @@ export function validateFarm(f) {
   check(Array.isArray(f.buildings) && f.buildings.length <= f.landSize ** 2, 'buildings')
   const ids = new Set()
   const occupied = new Set()
-  const edge = (40 - f.landSize) / 2
+  const {left,top,right,bottom} = bounds(f.landSize)
   let office, warehouse
   for (const b of f.buildings) {
     check(natural(b?.id) && b.id > 0 && b.id < f.nextId && !ids.has(b.id), 'id')
@@ -45,17 +46,17 @@ export function validateFarm(f) {
       check(!warehouse, 'duplicate warehouse')
       warehouse = b
     }
-    check(natural(b.x) && natural(b.y) && b.x >= edge && b.y >= edge &&
-      b.x + b.width <= 40 - edge && b.y + b.height <= 40 - edge, 'bounds')
+    check(Number.isInteger(b.x) && Number.isInteger(b.y) && b.x >= left && b.y >= top &&
+      b.x + b.width <= right && b.y + b.height <= bottom, 'bounds')
     for (let x = b.x; x < b.x + b.width; x++) {
       for (let y = b.y; y < b.y + b.height; y++) {
-        const cell = y * 40 + x
+        const cell = (y-top)*f.landSize + x-left
         check(!occupied.has(cell), 'overlap')
         occupied.add(cell)
       }
     }
   }
-  check(office && f.landSize === 12 + 4 * office.level, 'office')
+  check(office && f.landSize === landSizes[office.level-1], 'office')
   check(warehouse && f.capacity === 100 * warehouse.level, 'warehouse')
 }
 
@@ -76,6 +77,14 @@ export function readFarm(raw) {
     } catch {
       throw new InvalidFarm('migration')
     }
+  }
+  // The new square contains all previous plots at the same office level.
+  const oldLevel = [16,20,24,28,32].indexOf(farm?.landSize)
+  if (oldLevel >= 0) {
+    const min=(40-farm.landSize)/2
+    check(Array.isArray(farm.buildings) && farm.buildings.every(b =>
+      b?.x>=min && b.y>=min && b.x+b.width<=40-min && b.y+b.height<=40-min), 'bounds')
+    farm.landSize=landSizes[oldLevel]
   }
   validateFarm(farm)
   return farm

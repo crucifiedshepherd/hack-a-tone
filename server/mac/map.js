@@ -2,7 +2,7 @@ function farmMap(s,ticket){
  const f=s.farm, version=f.version
  const box=document.createElement('div')
  box.className='land landscape'
- box.innerHTML='<canvas aria-label="Карта фермы"></canvas><div class="zoom"><button aria-label="Приблизить">+</button><button aria-label="Отдалить">−</button><button aria-label="К центру">◎</button></div>'
+ box.innerHTML='<canvas aria-label="Карта фермы"></canvas><div class="zoom"><button aria-label="Приблизить">+</button><button aria-label="Отдалить">−</button><button aria-label="К центру"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></button></div>'
  panel.append(box)
  const canvas=box.querySelector('canvas'), c=canvas.getContext('2d')
  const menu=document.createElement('div')
@@ -55,7 +55,7 @@ function farmMap(s,ticket){
    if(next.farm.version!==version){show();return}
    const report=rememberFarm(next)
    if(report && report.seconds>=2*f.cycleSeconds && !proposal && !panel.querySelector('.summary')){
-    renderProduction(report)
+    renderProduction(report,next.farm.inventory)
     box.before(panel.lastChild)
    }
    Object.assign(f,next.farm)
@@ -64,6 +64,7 @@ function farmMap(s,ticket){
    s.progression=next.progression
    resources(next)
    rewardLink(next)
+   if(!proposal&&!selected)dailyGift(s,true)
    updateStock()
    if(selected)select(selected)
    status.textContent=stock.classList.contains('full')?'На рынок →':'Цикл · '+(f.cycleSeconds-(s.serverTime-f.lastCycleAt))+' с'
@@ -73,12 +74,14 @@ function farmMap(s,ticket){
    status.textContent='Нет связи'
   }finally{syncing=false}
  }
- const min=(40-f.landSize)/2
+ const {left,top,right,bottom}=terrainRules.bounds(f.landSize)
  const iso=(x,y)=>[(x-y)*16,(x+y-40)*8]
  const center=b=>iso(b.x+b.width/2,b.y+b.height/2)
  function validate(b){
-  if(b.x<min||b.y<min||b.x+b.width>40-min||b.y+b.height>40-min)return 'Расширьте территорию'
-  if(f.buildings.some(a=>a.id!==b.id&&a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height))return 'Место занято'
+  const blocked=terrainRules.obstruction(b.x,b.y,b.width,b.height)
+  if(blocked)return {RIVER:'На воде строить нельзя',ROAD:'На дороге строить нельзя',BRIDGE:'На мосту строить нельзя'}[blocked]
+  if(b.x<left||b.y<top||b.x+b.width>right||b.y+b.height>bottom)return 'Расширьте территорию'
+  if(f.buildings.some(a=>a.id!==b.id&&!terrainRules.clearsDecor(b,a)&&a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height))return 'Место занято'
  }
  function poly(color,...points){
   c.fillStyle=color;c.beginPath()
@@ -105,7 +108,7 @@ function farmMap(s,ticket){
  }
  function paint(b){
   const [x,y]=center(b)
-  const size=b.width===1?(b.kind==='tree'?70:40):b.width*40
+  const size=b.kind==='tree'?64:b.width===1?40:b.width*40
   if(!picture(graphics.sprite(b),x,y,size))fallback(b)
  }
  function badge(b){
@@ -171,6 +174,139 @@ function farmMap(s,ticket){
   }
   c.restore()
  }
+ // Landscape units span four building cells.
+ const step=4, edge=2, props=[], planted=[]
+ const {riverX,roadY,stripWidth}=terrainRules
+ const river=(riverX+stripWidth/2-20)/step, roadAxis=(roadY+stripWidth/2-20)/step
+ const landscape=key=>graphics.image(graphics.path('landscape',key),redraw)
+ let seed=381
+ function random(){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return seed/4294967296
+ }
+ function prop(key,x,y,size,group='landscape'){
+  // Test final, jittered coordinates including the upper crown toward -X/-Y.
+  const clearance=key.startsWith('fir-') ? size/145 : size/240
+  if(key!=='bridge-x' && (Math.abs(x-river)<.26+clearance || Math.abs(y-roadAxis)<.26+clearance))return
+  const [u,v]=iso(20+x*step,20+y*step)
+  if(key.startsWith('fir-')){
+   // Space crowns in screen projection, independently of zoom.
+   if(planted.some(t=>(t.u-u)**2+(t.v-v)**2<((size+t.size)*.29)**2))return
+   planted.push({u,v,size})
+  }
+  props.push({key,group,u,v,size,x:20+x*step,y:20+y*step})
+ }
+ prop('bridge-x',river,roadAxis,156)
+ prop('hay',.96,edge+1.07,33,'decor')
+ prop('well',edge+.42,-.75,39,'extras')
+
+ for(let x=-25;x<34;x++)for(let y=-34;y<25;y++){
+  const a=x+random(),b=y+random()
+  if(Math.max(Math.abs(a),Math.abs(b))<edge+.3)continue
+  if(Math.abs(b-roadAxis)<.46 || Math.abs(a-river)<.52)continue
+  if(a>edge && a<edge+1 && b<0 && b>-2)continue
+  if(random()<.63){
+   for(let j=0;j<3;j++){
+    const u=a+random()*.42-.21,v=b+random()*.42-.21
+    if(Math.max(Math.abs(u),Math.abs(v))<edge+.75)continue
+    prop('fir-'+(1+Math.floor(random()*6)),u,v,58+random()*55)
+   }
+  }
+  prop(random()<.35?'stone-1':'shrub-2',a,b,28+random()*25)
+ }
+ for(let i=0;i<200;i++){
+  const a=random()*14-7,b=random()*14-7
+  if(Math.abs(b-roadAxis)<.35 || Math.abs(a-river)<.45)continue
+  prop(i%4?'grass-2':'flowers-1',a,b,16+random()*18)
+ }
+ for(let i=props.length-1;i>=0;i--){
+  const p=props[i]
+  if(p.key!=="stone-1" && p.key!=="shrub-2")continue
+  if(planted.some(t=>(t.u-p.u)**2+(t.v-p.v)**2<(t.size*.22+p.size*.38)**2))props.splice(i,1)
+ }
+ props.sort((a,b)=>a.v-b.v)
+ const treeKey='hidden-firs-v1.'+s.player.id+'.'+f.landSize
+ const hidden=new Set()
+ try{
+  for(const id of JSON.parse(localStorage.getItem(treeKey)||'[]'))hidden.add(id)
+ }catch{}
+ const firs=props.filter(p=>p.key.startsWith('fir-')).reverse()
+ for(const tree of firs)tree.id=tree.u.toFixed(2)+','+tree.v.toFixed(2)
+ // Repeat a world-aligned patch, including partial diamonds at every edge.
+ // Cell centres are (16*i, 8*j) where i+j is odd, matching iso(x+.5,y+.5).
+ let lawn
+ function grassPattern(grass){
+  const patch=document.createElement('canvas')
+  const density=6
+  patch.width=256*density;patch.height=128*density
+  const ctx=patch.getContext('2d')
+  ctx.scale(density,density)
+  ctx.imageSmoothingQuality='high'
+  ctx.fillStyle='#77ad45'
+  ctx.fillRect(0,0,256,128)
+  const face=new Path2D()
+  face.moveTo(-14,-.8)
+  face.lineTo(-2,-6.8);face.quadraticCurveTo(0,-7.8,2,-6.8)
+  face.lineTo(14,-.8);face.quadraticCurveTo(16,0,14,.8)
+  face.lineTo(2,6.8);face.quadraticCurveTo(0,7.8,-2,6.8)
+  face.lineTo(-14,.8);face.quadraticCurveTo(-16,0,-14,-.8)
+  const colors=['#9dcc60','#9acb59','#a0d062','#98c959']
+  for(let j=0;j<=16;j++)for(let i=1-j%2;i<=16;i+=2){
+   ctx.save()
+   ctx.translate(i*16,j*8)
+   ctx.fillStyle=colors[((i%16)*13+(j%16)*7+(i%16)*(j%16)*5)%11%4]
+   ctx.fill(face)
+   ctx.clip(face)
+   ctx.globalAlpha=.32
+   ctx.save()
+   if((i+j*3)%4===1)ctx.scale(-1,1)
+   ctx.drawImage(grass,-18,-22.3,36,33)
+   ctx.restore()
+   ctx.globalAlpha=1
+   const light=ctx.createLinearGradient(0,-7,0,7)
+   light.addColorStop(0,'#e1ff9055')
+   light.addColorStop(.52,'#daff8300')
+   light.addColorStop(1,'#407c1720')
+   ctx.fillStyle=light
+   ctx.fill(face)
+   ctx.strokeStyle='#e2ff9133';ctx.lineWidth=.85;ctx.stroke(face)
+   ctx.restore()
+  }
+  const pattern=c.createPattern(patch,'repeat')
+  pattern.setTransform(new DOMMatrix().scale(1/density))
+  return pattern
+ }
+ function terrain(w,h,preview){
+  const grass=graphics.image(graphics.path('tiles','grass'),redraw)
+  if(!lawn && grass)lawn=grassPattern(grass)
+  const span=Math.ceil((Math.max(w/2+Math.abs(camera.x),h/2+Math.abs(camera.y))/camera.z+128)/128)
+  c.save()
+  c.fillStyle=lawn||'#96bc57'
+  c.fillRect(-span*128,-span*128,span*256,span*256)
+  c.transform(.25,.125,-.25,.125,0,0)
+  const road=landscape('path-05'),water=landscape('stream-10')
+  // Each strip advances by 64 horizontally and 32 vertically per tile.
+  // Include pan and the fixed offset of the other isometric axis.
+  const extent=Math.max((w/2+Math.abs(camera.x))/64,(h/2+Math.abs(camera.y))/32)
+  const count=Math.ceil(extent/camera.z+Math.max(Math.abs(roadAxis),Math.abs(river)))+2
+  for(let i=-count;i<count;i++){
+   if(road)c.drawImage(road,256*i,(roadAxis-.5)*256,257,256)
+  }
+  for(let i=-count;i<count;i++){
+   if(water)c.drawImage(water,(river-.5)*256,256*i,256,257)
+  }
+  c.restore()
+  for(const {group,key,u,v,size,id,x,y} of props){
+   if(Math.abs(camera.x+u*camera.z)>w/2+size*camera.z ||
+      Math.abs(camera.y+v*camera.z)>h/2+size*camera.z)continue
+   if(id && hidden.has(id))continue
+   if(key!=='bridge-x' && (preview && terrainRules.nearSite(preview,x,y) ||
+     f.buildings.some(b=>terrainRules.nearSite(b,x,y))))continue
+   if(key!=='bridge-x' && Math.abs(u)+2*Math.abs(v)<edge*step*32)continue
+   if(size>45 && key!=='bridge-x')oval(u,v,size*.24,size*.08,'#28451433')
+   picture(graphics.path(group,key),u,v,size)
+  }
+ }
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   const d=Math.min(devicePixelRatio,2)
@@ -179,42 +315,26 @@ function farmMap(s,ticket){
   }
   bound()
   c.resetTransform()
+  c.imageSmoothingEnabled=true
+  c.imageSmoothingQuality='high'
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(d*camera.z,0,0,d*camera.z,d*(w/2+camera.x),d*(h/2+camera.y))
-  const bg=graphics.image(graphics.path('scenes','valley'),redraw)
-  if(bg){
-   // Same world transform as the buildings. Mirror the valley at its edges.
-   const width=1120
-   const extent=(w/2+Math.abs(camera.x))/camera.z
-   const copies=Math.floor(extent/width+.5)
-   for(let i=-copies;i<=copies;i++){
-    c.save()
-    c.translate(i*width,0)
-    if(i%2)c.scale(-1,1)
-    c.drawImage(bg,-width/2-.25,-550,width+.5,1700)
-    c.restore()
-   }
-  }else tile(0,0,40,'#8bc65f')
-  if(!proposal){
-   for(const [group,key,x,y,size] of [
-    ['decor','tractor',12,20,82],['decor','hay',12,22,50],
-    ['decor','bush',24,28,55],['decor','sunflowers',25,20,54],
-    ['landscape','fir-1',11,17,75],['landscape','fir-3',27,11,70],
-    ['landscape','stone-1',11,24,45],['landscape','shrub-2',27,26,48],
-    ['landscape','bed-1',17,28,48],['extras','apple-tree',28,18,70],
-    ['extras','well',18,11,58],['extras','scarecrow',12,25,55],
-    ['extras','wheelbarrow',26,28,50],['extras','beehive',27,23,48],
-   ]){
-    const outside=f.buildings.every(b=>x<b.x-1||x>b.x+b.width+1||y<b.y-1||y>b.y+b.height+1)
-    if(outside)picture(graphics.path(group,key),...iso(x,y),size)
-   }
-  }
+  const preview=proposal && !validate(proposal) &&
+    !f.buildings.some(b=>b.id===proposal.id && b.x===proposal.x && b.y===proposal.y) ? proposal : null
+  terrain(w,h,preview)
   if(proposal){
-   c.save();c.strokeStyle='#fff9cd';tile(min,min,f.landSize,'#ffffff08');c.stroke();c.restore()
-   for(let x=min;x<40-min;x++)for(let y=min;y<40-min;y++)tile(x,y,.94,'#ffffff2b')
+   c.save();c.strokeStyle='#fff9cd';tile(left,top,f.landSize,'#ffffff08');c.stroke();c.restore()
+   const [cx,cy]=world(w/2,h/2)
+   const range=Math.ceil((w+2*h)/(64*camera.z))+1
+   for(let x=Math.max(left,Math.floor(cx-range));x<Math.min(right,cx+range);x++)
+    for(let y=Math.max(top,Math.floor(cy-range));y<Math.min(bottom,cy+range);y++){
+     const [u,v]=iso(x+.5,y+.5)
+     if(Math.abs(u*camera.z+camera.x)>w/2+16*camera.z || Math.abs(v*camera.z+camera.y)>h/2+8*camera.z)continue
+     if(!terrainRules.obstruction(x,y))tile(x,y,.94,'#ffffff2b')
+    }
    tile(proposal.x,proposal.y,proposal.width,validate(proposal)?'#fb6156':'#27ad66')
   }
-  for(const b of [...f.buildings].sort((a,b)=>center(a)[1]-center(b)[1]))if(b.id!==proposal?.id)paint(b)
+  for(const b of [...f.buildings].sort((a,b)=>center(a)[1]-center(b)[1]))if(b.id!==proposal?.id && !(preview && terrainRules.clearsDecor(preview,b)))paint(b)
   if(proposal){c.globalAlpha=.6;paint(proposal);c.globalAlpha=1}
   else for(const b of f.buildings)badge(b)
  }
@@ -243,15 +363,17 @@ function farmMap(s,ticket){
   }
   btn('Назад',home)
  }
- function place(b){
+ function place(b,farBank){
   selected=null
   proposal={level:1,...b}
-  if(!b.id){
+  if(!b.id || farBank!==undefined){
    locate(canvas.clientWidth/2,canvas.clientHeight/2)
    // Prefer a free, visible position near the camera centre.
    const [cx,cy]=world(canvas.clientWidth/2,canvas.clientHeight/2)
    let distance=Infinity
-   for(let x=min;x<=40-min-b.width;x++)for(let y=min;y<=40-min-b.height;y++){
+   for(let x=left;x<=right-b.width;x++)for(let y=top;y<=bottom-b.height;y++){
+    if(farBank===true && x+b.width>riverX)continue
+    if(farBank===false && x<riverX+stripWidth)continue
     const choice={...proposal,x,y}
     const d=Math.hypot(x+b.width/2-cx,y+b.height/2-cy)
     if(d<distance&&!validate(choice)){proposal=choice;distance=d}
@@ -266,6 +388,15 @@ function farmMap(s,ticket){
   desc.className='description';desc.textContent=title(b)+' · '+b.width+'×'+b.height+' · Выбери место на карте'
   menu.replaceChildren(desc)
   btn(reason||(b.id?'Перенести':'Купить за '+s.buildPrices[b.kind]),()=>show(b.id?'farm/move':'farm/build',{version,id:b.id,x:b.x,y:b.y,kind:b.kind}),!!reason)
+  if(riverX-left>=b.width){
+   const far=b.x+b.width<=riverX
+   btn(far?'К ферме':'За реку',()=>{
+    const [u,v]=iso(far?20:riverX-b.width/2,20)
+    camera.x=-u*camera.z;camera.y=-v*camera.z
+    bound()
+    place(b,!far)
+   })
+  }
   btn('Отмена',()=>{
    proposal=null
    const original=f.buildings.find(item=>item.id===b.id)
@@ -284,7 +415,14 @@ function farmMap(s,ticket){
   const cost=s.upgradePrices[b.id]
   const required=(b.kind==='office'?s.progression.officeAt:s.progression.upgradeAt)[b.level]
   const locked=s.progression.level<required
-  if(cost!=null)btn(locked?'С уровня '+required:labels[b.kind]+' ↑ '+cost,()=>show('farm/upgrade',{version,id:b.id}),locked||cost>f.coins)
+  const office=b.kind==='office'
+  if(office){
+   const next=terrainRules.landSizes[b.level]
+   desc.textContent='Главный дом · участок '+f.landSize+'×'+f.landSize
+   desc.textContent+=next?' → '+next+'×'+next+' · '+cost+' монет':' · Максимальный размер'
+   if(locked)desc.textContent+=' · нужен уровень игрока '+required
+  }
+  if(cost!=null)btn(office?'Расширить участок':locked?'С уровня '+required:labels[b.kind]+' ↑ '+cost,()=>show('farm/upgrade',{version,id:b.id}),locked||cost>f.coins)
   btn('Переместить',()=>place(b))
   if(['mill','cheese_factory'].includes(b.kind))btn(b.enabled?'Остановить':'Запустить',()=>show('farm/toggle',{version,id:b.id,enabled:!b.enabled}))
   btn('Закрыть',home)
@@ -311,9 +449,11 @@ function farmMap(s,ticket){
  }
  function bound(){
   camera.z=Math.max(minimumZoom(),camera.z)
-  const z=camera.z,h=canvas.clientHeight/2
-  camera.x=Math.max(-500*z,Math.min(500*z,camera.x))
-  camera.y=Math.max(h-1150*z,-280*z,Math.min(550*z-h,280*z,camera.y))
+  // Clamp in map coordinates, so all four corners can reach the centre.
+  const [x,y]=world(canvas.clientWidth/2,canvas.clientHeight/2)
+  const [u,v]=iso(Math.max(left-4,Math.min(right+4,x)),Math.max(top-4,Math.min(bottom+4,y)))
+  camera.x=-u*camera.z
+  camera.y=-v*camera.z
  }
  const fingers=new Map()
  let dragged=false,dist=0
@@ -356,10 +496,11 @@ function farmMap(s,ticket){
    })
    if(pointer)return select(pointer)
   }
-  if(x<min||y<min||x>=40-min||y>=40-min){
+  const [u,v]=iso(x,y)
+  if(x<left||y<top||x>=right||y>=bottom){
    selected=null
    menu.className='tools'
-   menu.replaceChildren();btn(f.landSize===32?'Граница фермы':'Расширение через офис',home)
+   select(f.buildings.find(b=>b.kind==='office'))
   }else home()
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.9:1.1,e.offsetX,e.offsetY)}

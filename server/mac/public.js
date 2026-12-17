@@ -18,6 +18,7 @@ export function gameFiles({ demo = false } = {}) {
   for (const script of ['rewards.js', 'balance.js', 'map.js', 'offline.js', 'art.js', 'production.js']) {
     register('/' + script, new URL(script, import.meta.url))
   }
+  register('/terrain.js',new URL('../tgcloud/lib/terrain.js',import.meta.url))
   const root = new URL('../../assets/', import.meta.url)
   register('/assets/theme.css', new URL('theme.css', root))
   for (const name of ['manifest.json', 'fallback.json']) {

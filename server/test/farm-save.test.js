@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { handle } from '../mac/actions.js'
 import { newFarm } from '../tgcloud/lib/profile.js'
-import { InvalidFarm } from '../tgcloud/lib/save.js'
+import { InvalidFarm, readFarm } from '../tgcloud/lib/save.js'
 import { audit, makeBackup } from '../dev/farm-backup.js'
 import { gameMemory } from '../dev/game-memory.js'
 
@@ -108,7 +108,7 @@ test('legacy migration on a SQLite copy preserves progress and assigns decoratio
   assert.equal(Object.hasOwn(result, 'raw'), false)
   const { farm, player } = result
   assert.deepEqual([player.points, player.universityId], [37, 2])
-  assert.deepEqual([farm.coins, farm.xp, farm.version, farm.capacity, farm.landSize], [785,120,9,200,20])
+  assert.deepEqual([farm.coins, farm.xp, farm.version, farm.capacity, farm.landSize], [785,120,9,200,62])
   assert.deepEqual(farm.inventory, legacy.inventory)
   assert.equal(farm.buildings.length, 10)
   assert.equal(farm.buildings.find(b => b.kind === 'mill').enabled, false)
@@ -143,4 +143,21 @@ test('backup of a live WAL database restores one sale and rejects replay after r
   assert.deepEqual(await handle(restored, 1, 120, '/api/market/sell', sale), { error: 'STALE_VERSION' })
   const { farm } = await handle(restored, 1, 120, '/api/state', {})
   assert.deepEqual([farm.coins, farm.inventory.wheat, farm.lastCycleAt], [540, 12, 120])
+})
+
+test('existing plots grow without moving buildings, negative coordinates round-trip',()=>{
+  for(const [i,size] of [50,62,74,86,100].entries()){
+    const farm=newFarm(0)
+    farm.landSize=16+4*i
+    farm.buildings.find(b=>b.kind==='office').level=i+1
+    const upgraded=readFarm(JSON.stringify(farm))
+    assert.equal(upgraded.landSize,size)
+    assert.deepEqual(upgraded.buildings,farm.buildings)
+    const field=upgraded.buildings.find(b=>b.kind==='field')
+    field.x=12-(size-50)/2
+    field.y=29-50-(size-50)/2
+    assert.deepEqual(readFarm(JSON.stringify(upgraded)),upgraded)
+    field.x--
+    assert.throws(()=>readFarm(JSON.stringify(upgraded)),InvalidFarm)
+  }
 })

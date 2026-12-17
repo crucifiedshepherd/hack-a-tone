@@ -120,6 +120,7 @@ function rememberView(key,open){
  const index=trail.findIndex(view=>view.key===key)
  if(index>=0)trail.length=index
  trail.push({key,open})
+ document.body.classList.toggle('main-tab',[0,1,4,'quiz','ratings'].includes(key))
  back.textContent=trail.length>2?'‹ Назад':'‹ На ферму'
 }
 function coinWord(value){
@@ -159,7 +160,9 @@ function guide(){
   'Открой «Построить», выбери здание и укажи свободное место. «Отмена» вернёт тебя к списку.'
  ],'Понятно')
 }
-function reset(title){
+function reset(title,ticket=++screen){
+ panel.inert=false
+ info.replaceChildren()
  document.querySelector('.farm-dialog')?.close()
  window.scrollTo(0,0)
  document.querySelector("main").scrollTop=0
@@ -168,7 +171,7 @@ function reset(title){
  info.className=''
  heading.textContent=title
  panel.replaceChildren()
- return ++screen
+ return ticket
 }
 function block(title){
  const card=document.createElement('article')
@@ -293,16 +296,19 @@ function renderProfile(s){
   }catch{message.textContent='Не удалось сохранить. Проверь данные и попробуй ещё раз.'}
   finally{save.disabled=false}
  }
- identity.append(caption,editor,message)
+ const points=document.createElement('strong')
+ points.className='profile-points'
+ points.textContent='Рейтинг · '+p.points+' RP'
+ graphics.icon(points,'extras','podium')
+ identity.append(caption,points,editor,message)
  const profile=block(s.universities.find(u=>u.id===p.universityId)?.name||'Профиль')
  row(profile,'Личное место','№ '+p.rank)
- row(profile,'Офис · ур. '+f.buildings.find(b=>b.kind==='office').level,'Земля '+f.landSize+'×'+f.landSize)
+ row(profile,'Главный дом · ур. '+f.buildings.find(b=>b.kind==='office').level,'Земля '+f.landSize+'×'+f.landSize)
  line('Как играть',guide)
  line('Моя команда',()=>teamPage())
  line('Развитие и награды',()=>show('state',{},5))
  if(!t.played){
   note(block('Личные квизы'),'После первого квиза здесь появятся результаты и точность по темам.')
-  line('Открыть турниры',()=>tournament())
   return
  }
  const stats=block('Личные квизы')
@@ -324,7 +330,6 @@ function renderProfile(s){
   row(history,r.title,'+'+r.points+' RP')
   note(history,new Date(r.ends*1000).toLocaleDateString('ru-RU')+' · место '+r.rank+' · верно '+r.correct+' из '+r.total+' · пропущено '+(r.total-r.answered))
  }
- line('Открыть турниры',()=>tournament())
 }
 
 function championshipPage(c){
@@ -528,7 +533,7 @@ async function tournament(path='quiz',input={}){
  line('На ферму',()=>show())
  panel.lastChild.classList.add('desktop-return')
 }
-const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',office:'🏡 Офис',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
+const labels={tree:'Дерево',flowers:'Клумба',fence:'Забор',office:'🏡 Главный дом',field:'🌾 Поле',warehouse:'📦 Склад',dairy:'🐄 Ферма',mill:'⚙️ Мельница',cheese_factory:'🧀 Сыроварня'}
 const products={wheat:'Пшеница',milk:'Молоко',flour:'Мука',cheese:'Сыр'}
 const tabs=['Ферма','Рынок','Турниры','Рейтинг','Профиль']
 const sections=document.querySelector('#sections')
@@ -543,24 +548,20 @@ back.onclick=()=>{
  if(previous)previous.open()
  else show()
 }
-document.addEventListener('pointerdown',e=>{
- if(!e.target.closest('nav,#sections'))toggleSections(false)
-})
 function nav(active){
- toggleSections(false)
  document.body.dataset.tab=active
  const bar=document.querySelector('nav')
  bar.replaceChildren()
  tabs.forEach((text,i)=>{
   const button=document.createElement('button')
   button.textContent=text
-  graphics.icon(button,'icons',['farm','market','tournaments','rank','profile'][i])
+  graphics.icon(button,i===0?'buildings':'extras',['office-1','market-cart','trophy','podium','scarecrow'][i])
   if(i===active){button.className='active';button.setAttribute('aria-current','page')}
   button.onclick=()=>{trail.splice(1);return i===2?tournament():i===3?tournament('leaderboard'):show('state',{},i)}
   bar.append(button)
  })
 }
-let reports,preview=()=>new Map()
+let terrainRules,reports,preview=()=>new Map()
 function rememberFarm(s){
  if(!reports)return null
  const key='farm-progress-v1.'+s.player.id
@@ -569,25 +570,54 @@ function rememberFarm(s){
  try { localStorage.setItem(key,JSON.stringify(reports.snapshot(s))) } catch {}
  return reports.productionReport(previous,s)
 }
-function renderProduction(report){
- const minutes=Math.floor(report.seconds/60)
- const card=block('На ферме за '+minutes+' мин')
+function renderProduction(report,inventory){
+ const card=document.createElement('article')
  card.className='summary'
+ panel.append(card)
  const toggle=document.createElement('button')
- toggle.textContent='Отчёт за '+minutes+' мин'
- toggle.onclick=()=>card.classList.toggle('open')
- card.prepend(toggle)
+ toggle.textContent='Отчёт за '+Math.floor(report.seconds/60)+' мин'
+ graphics.icon(toggle,'extras','clock')
+ toggle.setAttribute('aria-label','Отчёт за '+Math.floor(report.seconds/60)+' мин')
+ toggle.setAttribute('aria-expanded','false')
+ toggle.onclick=()=>toggle.setAttribute('aria-expanded',String(card.classList.toggle('open')))
+ card.append(toggle)
+ const goods=document.createElement('div')
+ goods.className='harvest'
  for(const [key,n] of Object.entries(report.delta)){
-  if(n)row(card,products[key],(n>0?'+':'')+n)
+  if(!n && !inventory[key])continue
+  const item=document.createElement('span')
+  item.textContent=products[key]+' · '+inventory[key]
+  if(!n && Object.keys(inventory).filter(k=>inventory[k]||report.delta[k]).length===1)item.textContent+=' (без изменений)'
+  item.title=products[key]
+  graphics.icon(item,'items',key)
+  if(n){
+   const change=document.createElement('small')
+   change.textContent='('+(n>0?'+':'')+n+')'
+   item.append(change)
+  }
+  goods.append(item)
  }
- row(card,'Склад',report.used+' / '+report.capacity)
- if(report.used===report.capacity)note(card,'Склад полон. Продай товары на рынке, чтобы освободить место.')
- row(card,'Стоимость запасов',report.stockValue+' монет')
- if(report.valueChange>0)note(card,'Прирост стоимости +'+report.valueChange+'. Монеты поступят после продажи.')
+ if(goods.childElementCount)card.append(goods)
+ const full=report.used===report.capacity
+ row(card,full?'Склад полон':'На складе',report.used+' / '+report.capacity)
+ graphics.icon(card.lastChild.firstChild,'extras','storage-box')
+ row(card,'Стоимость запасов',report.stockValue.toLocaleString('ru-RU'))
+ graphics.icon(card.lastChild.lastChild,'items','coins')
+ if(report.valueChange>0)note(card,'Стоимость выросла на '+report.valueChange+'. Монеты получишь после продажи.')
+ const actions=document.createElement('div')
+ actions.className='report-actions'
  const close=document.createElement('button')
  close.textContent='Скрыть отчёт'
  close.onclick=()=>card.remove()
- card.append(close)
+ actions.append(close)
+ if(report.used){
+  const market=document.createElement('button')
+  market.textContent='На рынок'
+  market.className='primary'
+  market.onclick=()=>show('state',{},1)
+  actions.append(market)
+ }
+ card.append(actions)
 }
 function resources(s){
  const f=s.farm
@@ -597,7 +627,16 @@ function resources(s){
   const item=document.createElement('span')
   item.textContent=value
   item.title={coins:'Монеты',level:'Уровень игрока',xp:'Опыт',rp:'Личные очки рейтинга'}[key]
-  graphics.icon(item,'items',key)
+  const symbol={level:'upgrade',rp:'podium'}[key]
+  graphics.icon(item,symbol?'extras':'items',symbol||key)
+  if(key==='level' && document.body.dataset.tab==='0' && s.progression){
+   const button=document.createElement('button')
+   button.className='level-menu'
+   button.setAttribute('aria-label','Уровень '+s.progression.level+'. Задания и развитие')
+   button.append(...item.childNodes)
+   button.onclick=()=>show('state',{},5)
+   item.append(button)
+  }
   info.append(item)
  }
 }
@@ -608,20 +647,22 @@ function rewardLink(s){
  link.classList.toggle('primary',ready)
  const left=s.farm.progress.boostUntil-s.serverTime
  link.title=(ready?'Забрать награды':'Развитие и награды')+' · серия '+s.farm.progress.streak+' дн.'+(left>0?' · ×'+s.progression.boostFactor+' '+Math.ceil(left/60)+' мин':'')
- link.textContent=left>0?'×'+s.progression.boostFactor+' · '+Math.ceil(left/60)+' мин':'Награды'
+ link.textContent=ready?'Забрать':'Награды'
  graphics.icon(link,'extras',ready?'gift':'chest-closed')
 }
 async function show(name='state',input={},tab=0){
  rememberView(tab,()=>show('state',{},tab))
- const ticket=reset(tabs[tab]||'Развитие и награды')
+ const ticket=++screen
+ const title=tabs[tab]||'Развитие и награды'
  if(!demo&&!app?.initData){info.textContent='Открой мини-приложение через профиль @rshb_play_bot в Telegram.';return}
- line('Обновляем ферму…')
+ panel.inert=true
+ if(!panel.childElementCount)info.textContent='Загружаем ферму…'
  try{
   const s=await api(tab===4?'stats':name,input)
   if(ticket!==screen)return
-  panel.replaceChildren()
+  reset(title,ticket)
   const f=s.farm, version=f.version
-  resources(s)
+
   if(!s.player.universityId){
    line('Выбери вуз. После подтверждения изменить выбор нельзя.')
    for(const u of s.universities)line(u.name,()=>{
@@ -633,6 +674,7 @@ async function show(name='state',input={},tab=0){
   if(invite){const code=invite;invite=null;return teamPage("team",{code})}
   nav(tab===5?4:tab)
   if(tab===5)document.body.dataset.tab='rewards'
+  if(tab!==4)resources(s)
   if(s.awardedRP)line('Достижение · +'+s.awardedRP+' RP')
   if(tab===5){renderRewards(s);window.scrollTo(0,0);return}
   const used=Object.values(f.inventory).reduce((a,b)=>a+b,0)
@@ -641,7 +683,7 @@ async function show(name='state',input={},tab=0){
   }else if(tab===1){
    line('Склад · '+used+' из '+f.capacity)
    panel.lastChild.className='banner market'
-   graphics.icon(panel.lastChild,'extras','market-cart')
+   graphics.icon(panel.lastChild,'extras','storage-box')
    for(const [product,quantity] of Object.entries(f.inventory)){
     const price=s.market.prices[product]
     const productCard=block(products[product])
@@ -680,7 +722,7 @@ async function show(name='state',input={},tab=0){
     }
    }
   }else{
-   line('',()=>show('state',{},5))
+   line('',()=>dailyGift(s))
    panel.lastChild.className='rewards-link'
    rewardLink(s)
    line(s.quiz?s.quiz.title+' · '+({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]+' →':'Расписание турниров →',()=>tournament())
@@ -688,18 +730,25 @@ async function show(name='state',input={},tab=0){
    panel.lastChild.title=panel.lastChild.textContent
    panel.lastChild.textContent=s.quiz?({live:'В игре',scheduled:'Скоро',finished:'Итоги'})[s.quiz.status]:'Квизы'
    graphics.icon(panel.lastChild,'extras','quiz-cards')
-   if(report && report.seconds>=60)renderProduction(report)
+   if(report && report.seconds>=60)renderProduction(report,f.inventory)
    farmMap(s,ticket)
-   if(name==='profile')guide()
+   if(name==='profile'){
+    guide()
+    document.querySelector('dialog[open]')?.addEventListener('close',()=>{if(ticket===screen)dailyGift(s,true)},{once:true})
+   }else if(name==='state')dailyGift(s,true)
+   if(document.hidden)document.addEventListener('visibilitychange',()=>{
+    if(ticket===screen)dailyGift(s,true)
+   },{once:true})
   }
  }catch(e){
   if(ticket!==screen)return
-  panel.replaceChildren()
-  line(({LEVEL_REQUIRED:'Повысь уровень игрока для улучшения здания.',STORAGE_FULL:'Освободи место на складе. Подарок сохранён.',NO_BOOST:'Нет ускорителей.',NOTHING_TO_COLLECT:'Награды уже получены.',PRESTIGE_LOCKED:'Престиж пока недоступен.',UNAUTHORIZED:'Открой приложение заново через Telegram.',STALE_MARKET:'Период рынка сменился. Проверь цену и подтверди продажу заново.',STALE_VERSION:'Ферма изменилась. Обнови данные и проверь результат.',OCCUPIED:'Место уже занято.',NO_FUNDS:'Не хватает монет.',OUTSIDE_LAND:'Выбери место внутри владений.'})[e.message]||'Обнови ферму, чтобы проверить результат действия.')
+  reset(title,ticket)
+  line(({LEVEL_REQUIRED:'Повысь уровень игрока для улучшения здания.',STORAGE_FULL:'Освободи место на складе. Подарок сохранён.',NO_BOOST:'Нет ускорителей.',NOTHING_TO_COLLECT:'Награды уже получены.',PRESTIGE_LOCKED:'Престиж пока недоступен.',UNAUTHORIZED:'Открой приложение заново через Telegram.',STALE_MARKET:'Период рынка сменился. Проверь цену и подтверди продажу заново.',STALE_VERSION:'Ферма изменилась. Обнови данные и проверь результат.',RIVER:'На воде строить нельзя',ROAD:'На дороге строить нельзя',BRIDGE:'На мосту строить нельзя',OCCUPIED:'Место уже занято.',NO_FUNDS:'Не хватает монет.',OUTSIDE_LAND:'Выбери место внутри владений.'})[e.message]||'Обнови ферму, чтобы проверить результат действия.')
   line(tab===1?'Обновить рынок':'Загрузить ферму',()=>show('state',{},tab))
  }
 }
 </script><script src="/rewards.js"></script><script src="/map.js"></script><script type="module">
+terrainRules=await import('/terrain.js')
 await Promise.all([graphics.ready,import('/production.js').then(m=>preview=m.productionPauses).catch(()=>{}),import('/offline.js').then(m=>reports=m).catch(()=>{})])
 show()
 </script></body></html>
